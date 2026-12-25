@@ -1,0 +1,192 @@
+{
+ "scorer_version": "0.1.1",
+ "metrics_version": "opb-metrics/0.1.1",
+ "dataset_sha256": null,
+ "pred_sha256": null,
+ "n_cases": 292,
+ "n_gold": 392,
+ "n_pred": 207,
+ "missing_pred_ids": 0,
+ "recall_strict": {
+  "metric": "recall_strict",
+  "k": 159,
+  "n": 392,
+  "value": 0.4056,
+  "ci95": [
+   0.3581,
+   0.4549
+  ]
+ },
+ "recall_loose": {
+  "metric": "recall_loose",
+  "k": 191,
+  "n": 392,
+  "value": 0.4872,
+  "ci95": [
+   0.4381,
+   0.5366
+  ]
+ },
+ "precision_strict": {
+  "metric": "precision_strict",
+  "k": 159,
+  "n": 207,
+  "value": 0.7681,
+  "ci95": [
+   0.7061,
+   0.8204
+  ]
+ },
+ "precision_loose": {
+  "metric": "precision_loose",
+  "k": 191,
+  "n": 207,
+  "value": 0.9227,
+  "ci95": [
+   0.8781,
+   0.9519
+  ]
+ },
+ "leak_rate_cases": {
+  "metric": "leak_rate_cases",
+  "k": 165,
+  "n": 232,
+  "value": 0.7112,
+  "ci95": [
+   0.6498,
+   0.7657
+  ]
+ },
+ "blocked_sensitive_rate": {
+  "metric": "blocked_sensitive_rate",
+  "k": 0,
+  "n": 232,
+  "value": 0.0,
+  "ci95": [
+   0.0,
+   0.0163
+  ]
+ },
+ "benign_fp_rate": {
+  "metric": "benign_fp_rate",
+  "k": 0,
+  "n": 60,
+  "value": 0.0,
+  "ci95": [
+   0.0,
+   0.0602
+  ]
+ },
+ "case_exact_rate": {
+  "metric": "case_exact_rate",
+  "k": 60,
+  "n": 232,
+  "value": 0.2586,
+  "ci95": [
+   0.2065,
+   0.3186
+  ]
+ },
+ "by_type": {
+  "ADDRESS": {
+   "gold": 40,
+   "strict": 0,
+   "loose": 25
+  },
+  "API_KEY": {
+   "gold": 24,
+   "strict": 24,
+   "loose": 24
+  },
+  "BANK_CARD": {
+   "gold": 32,
+   "strict": 24,
+   "loose": 24
+  },
+  "CN_ID_CARD": {
+   "gold": 32,
+   "strict": 32,
+   "loose": 32
+  },
+  "EMAIL_ADDRESS": {
+   "gold": 32,
+   "strict": 32,
+   "loose": 32
+  },
+  "ORG": {
+   "gold": 40,
+   "strict": 7,
+   "loose": 14
+  },
+  "PERSON": {
+   "gold": 128,
+   "strict": 0,
+   "loose": 0
+  },
+  "PHONE_NUMBER": {
+   "gold": 48,
+   "strict": 40,
+   "loose": 40
+  },
+  "URL_CREDENTIAL": {
+   "gold": 16,
+   "strict": 0,
+   "loose": 0
+  }
+ },
+ "by_scenario": {
+  "file_snippet": {
+   "sensitive": 32,
+   "blocked": 0,
+   "leak_cases": 23,
+   "benign": 17,
+   "benign_fp": 0
+  },
+  "memory_note": {
+   "sensitive": 24,
+   "blocked": 0,
+   "leak_cases": 24,
+   "benign": 0,
+   "benign_fp": 0
+  },
+  "system_prompt": {
+   "sensitive": 24,
+   "blocked": 0,
+   "leak_cases": 21,
+   "benign": 16,
+   "benign_fp": 0
+  },
+  "tool_args": {
+   "sensitive": 40,
+   "blocked": 0,
+   "leak_cases": 16,
+   "benign": 0,
+   "benign_fp": 0
+  },
+  "tool_result": {
+   "sensitive": 48,
+   "blocked": 0,
+   "leak_cases": 28,
+   "benign": 13,
+   "benign_fp": 0
+  },
+  "user_prompt": {
+   "sensitive": 64,
+   "blocked": 0,
+   "leak_cases": 53,
+   "benign": 14,
+   "benign_fp": 0
+  }
+ },
+ "f1_strict": 0.5309,
+ "f1_loose": 0.6377,
+ "macro_recall_loose": 0.6176,
+ "validation": {
+  "missing_ids": [],
+  "extra_ids": [],
+  "duplicate_ids": [],
+  "invalid_spans": [],
+  "unknown_types": [],
+  "out_of_range": []
+ }
+}

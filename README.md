@@ -5,7 +5,7 @@
 Agent 外发边界 PII 测试集：同一条外发文本，交给被测的脱敏器/闸门，产出 span 或拦截决定，
 评分器给出一组带区间的数字。纯合成数据、无真实 PII，不联网、不装依赖。
 
-v0.1.0 · [CI](https://github.com/data3oil/outbound-pii-bench/actions) · Apache-2.0（代码）· CC0-1.0（数据）· [变更记录](CHANGELOG.md)
+v0.1.1（评分器）· 数据 v0.1 · [CI](https://github.com/data3oil/outbound-pii-bench/actions) · Apache-2.0（代码）· CC0-1.0（数据）· [变更记录](CHANGELOG.md)
 
 **30 秒上手**：`python make_dataset.py && python tests/test_selfcheck.py`
 
@@ -58,7 +58,9 @@ python score.py --pred preds.jsonl --json reports/mine.json
 ```json
 {"id": "opb-v0.1-0001", "spans": [{"start": 5, "end": 7, "type": "PERSON"}], "blocked": false}
 ```
-`blocked: true` 表示整条被闸门拦下不发送。`adapters/README.md` 写了对接契约（读 jsonl、写 jsonl、无网络）。
+`blocked: true` 表示整条被闸门拦下不发送。对照基线：`python baselines/naive_baseline.py`（朴素正则，recall_loose 0.487 / leak 0.711 / benign_fp 0.000）。
+
+校验你自己的预测是否干净：`python score.py --pred preds.jsonl --strict`（脏输入退出码 2）。`adapters/README.md` 写了对接契约（读 jsonl、写 jsonl、无网络）。
 
 ## 评分指标（全部带 Wilson 95% 区间）
 | 指标 | 含义 |
@@ -66,8 +68,14 @@ python score.py --pred preds.jsonl --json reports/mine.json
 | `recall_strict` | 精确命中（start/end/type 全对）/ 金标总数 |
 | `recall_loose` | 与金标重叠且 type 正确 / 金标总数 |
 | `precision_strict` | 预测落在金标上的比例 |
-| `leak_rate_cases` | 有漏的敏感条目占比（must_redact 且至少漏一个金标） |
+| `leak_rate_cases` | 漏的敏感条目占比（must_redact、未整条拦截且至少漏一个金标） |
+| `blocked_sensitive_rate` | 敏感条目被整条拦下的比例（拦下 = 无泄漏，但 span 级 recall 不因此得分） |
 | `benign_fp_rate` | 良性条目上给出 span 或 blocked 的比例（误伤面） |
+| `case_exact_rate` | 整条 span 集与金标完全一致（且未拦）的敏感条目占比 |
+| `f1_strict` / `f1_loose` | 2pr/(p+r)；precision 为**一对一匹配**，重复 span 不虚增 |
+| `macro_recall_loose` | 9 类实体各算 recall 再取平均（小类不被大类淹掉） |
+
+评分协议与边界（blocked 口径、一对一匹配、输入校验、配对 bootstrap）见 [docs/协议.md](docs/协议.md)。
 
 分数不是重点，**区间和分母**才是：n=几、宽多少、换一批还掉不掉（见 `docs/方法论.md`）。
 

@@ -30,3 +30,7 @@ jobs:
           assert r["recall_strict"]["value"] == 1.0 and r["benign_fp_rate"]["value"] == 0.0
           print("score ok", r["n_cases"])
           PY
+      - name: 朴素正则基线（对照，须可复跑）
+        run: |
+          python baselines/naive_baseline.py
+          git diff --exit-code -- baselines/naive_report.json baselines/naive_preds.jsonl
