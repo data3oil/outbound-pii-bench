@@ -194,8 +194,8 @@ def main():
         stats["by_scenario"][c["scenario"]] = stats["by_scenario"].get(c["scenario"], 0) + 1
         for g in c["gold"]:
             stats["by_type"][g["type"]] = stats["by_type"].get(g["type"], 0) + 1
-    json.dump(stats, open(os.path.join(HERE, "dataset", "v0.1.stats.json"), "w", encoding="utf-8"),
-              ensure_ascii=False, indent=1)
+    with open(os.path.join(HERE, "dataset", "v0.1.stats.json"), "w", encoding="utf-8", newline="\n") as fh:
+        json.dump(stats, fh, ensure_ascii=False, indent=1)
     print(json.dumps(stats, ensure_ascii=False))
 
 
