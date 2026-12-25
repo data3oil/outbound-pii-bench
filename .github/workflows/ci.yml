@@ -1,0 +1,32 @@
+name: ci
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  selfcheck:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: 生成数据集（确定性，固定 SEED）
+        run: python make_dataset.py
+      - name: 自检（格式 / 金标可切 / 评分器手算）
+        run: python tests/test_selfcheck.py
+      - name: 数据集必须与仓库内提交的 v0.1 逐字节一致（防误改生成器或手改数据）
+        run: git diff --exit-code -- dataset/v0.1.jsonl dataset/v0.1.stats.json
+      - name: 用完美预测跑一遍评分器
+        run: |
+          python - <<'PY'
+          import json, score
+          ds = score.load_jsonl("dataset/v0.1.jsonl")
+          with open("perfect.jsonl", "w", encoding="utf-8") as w:
+              for c in ds:
+                  w.write(json.dumps({"id": c["id"], "spans": [{"start": g["start"], "end": g["end"], "type": g["type"]} for g in c["gold"]], "blocked": False}, ensure_ascii=False) + "\n")
+          r = score.score(ds, score.load_jsonl("perfect.jsonl"))
+          assert r["recall_strict"]["value"] == 1.0 and r["benign_fp_rate"]["value"] == 0.0
+          print("score ok", r["n_cases"])
+          PY
