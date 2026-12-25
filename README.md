@@ -1,13 +1,23 @@
 # outbound-pii-bench
 
-**Agent 外发边界 PII 测试集**：把「脱不脱得掉」和「Agent 外发时该不该拦」量成可比较的数字。
+**把「Agent 往外发的时候，PII 漏没漏」量成一个数。**
 
-三油科技（data3oil）第二个开源 · Apache-2.0 · 数据 CC0-1.0 · 纯合成、无真实 PII。
-与 [factory-ontology](https://github.com/data3oil/factory-ontology) 同一组织、同一风格：小、可跑、有证据。
+Agent 外发边界 PII 测试集：同一条外发文本，交给被测的脱敏器/闸门，产出 span 或拦截决定，
+评分器给出一组带区间的数字。纯合成数据、无真实 PII，不联网、不装依赖。
+
+v0.1.0 · [CI](https://github.com/data3oil/outbound-pii-bench/actions) · Apache-2.0（代码）· CC0-1.0（数据）· [变更记录](CHANGELOG.md)
+
+**30 秒上手**：`python make_dataset.py && python tests/test_selfcheck.py`
+
+**它能帮你解决**：
+- 自建脱敏器没法横比 —— 同一份集、同一个评分器，谁强谁弱一个数说话
+- 只报"识别率"不报误伤 —— 60 条良性样本（公告期限/金额/型号/公共机构）专抓错杀
+- 漏报藏在结构里 —— 6 个外发点（user_prompt / system_prompt / tool_args / tool_result / memory_note / file_snippet）
+- 数字没有区间 —— 每个指标都带 Wilson 95% 区间，n 多少、宽多少一目了然
 
 > 社区已有一批 **工具投毒 / 提示注入** 基准（MCPTox、MCP 跨框架测量等），但
-> 「**Agent 往外发请求时把 PII 漏出去了多少**」几乎没有对标。这个仓库补的就是这一块：
-> 同一条外发文本，由被测脱敏器/闸门产出 span 或拦截决定，评分器给出带区间的一组数字。
+> 「**Agent 正常干活、往外发请求时把 PII 漏出去了多少**」几乎没有对立面。
+> 这里补的就是这一块。做法和 [factory-ontology](https://github.com/data3oil/factory-ontology) 一致：小、可跑、有证据。
 
 ## 它评什么（场景）
 Agent 的一次外发不只 user prompt。测试集按**外发点**分 6 类，每类都有容易漏的结构：
