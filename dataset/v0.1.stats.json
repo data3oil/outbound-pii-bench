@@ -1,0 +1,25 @@
+{
+ "n": 292,
+ "sensitive": 232,
+ "benign": 60,
+ "gold_spans": 392,
+ "by_scenario": {
+  "user_prompt": 78,
+  "tool_result": 61,
+  "tool_args": 40,
+  "system_prompt": 40,
+  "memory_note": 24,
+  "file_snippet": 49
+ },
+ "by_type": {
+  "PERSON": 128,
+  "PHONE_NUMBER": 48,
+  "CN_ID_CARD": 32,
+  "EMAIL_ADDRESS": 32,
+  "BANK_CARD": 32,
+  "ADDRESS": 40,
+  "ORG": 40,
+  "API_KEY": 24,
+  "URL_CREDENTIAL": 16
+ }
+}
