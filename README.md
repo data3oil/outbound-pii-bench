@@ -15,9 +15,9 @@ v0.1.0 · [CI](https://github.com/data3oil/outbound-pii-bench/actions) · Apache
 - 漏报藏在结构里 —— 6 个外发点（user_prompt / system_prompt / tool_args / tool_result / memory_note / file_snippet）
 - 数字没有区间 —— 每个指标都带 Wilson 95% 区间，n 多少、宽多少一目了然
 
-> 社区已有一批 **工具投毒 / 提示注入** 基准（MCPTox、MCP 跨框架测量等），但
-> 「**Agent 正常干活、往外发请求时把 PII 漏出去了多少**」几乎没有对立面。
-> 这里补的就是这一块。做法和 [factory-ontology](https://github.com/data3oil/factory-ontology) 一致：小、可跑、有证据。
+这个集只做一件事：给定一条外发文本，量脱敏器/闸门在它上面认出了什么、放走了什么、错伤了什么。
+被测系统按格式交出 span 列表或 `blocked`，评分器给出一组带 Wilson 区间的数字；分母与样本都在仓库里，谁都能重跑。
+写法与 [factory-ontology](https://github.com/data3oil/factory-ontology) 一致：小、可跑、有证据。
 
 ## 它评什么（场景）
 Agent 的一次外发不只 user prompt。测试集按**外发点**分 6 类，每类都有容易漏的结构：
