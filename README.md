@@ -93,6 +93,7 @@ dataset/v0.1.stats.json
 tests/test_selfcheck.py  自检（格式、金标可切、评分器手算）
 adapters/README.md   被测系统对接契约
 docs/方法论.md        为什么这样设计、数字该怎么读、局限
+docs/检索与中英对照.md  中英检索词、字段/场景/实体/指标中文对照
 ```
 
 ## 已知局限（先写在这里，免得别人替你发现）
