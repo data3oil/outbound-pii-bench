@@ -1,4 +1,6 @@
-# outbound-pii-bench
+# Agent 外发边界 PII 测试集
+
+> 仓库标识：`outbound-pii-bench`
 
 **把「Agent 往外发的时候，PII 漏没漏」量成一个数。**
 
