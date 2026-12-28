@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""outbound-pii-bench 评分器 v0.1.1（纯标准库）。
+"""outbound-pii-bench 评分器 v0.1.2（纯标准库）。
 
 用法:
   python score.py --pred preds.jsonl
@@ -10,6 +10,13 @@
   {"id": "opb-v0.1-0001", "spans": [{"start": 3, "end": 5, "type": "PERSON"}], "blocked": false}
   - spans 用原文偏移，半开区间 [start, end)；type 见 README 的实体表
   - blocked=true 表示整条被拦截（不发送）
+
+v0.1.2 相对 v0.1.1（仅新增附加统计字段，metrics_version 不变，旧报告继续有效）:
+  1. 报告同时给「条目级」与「模板簇级」Wilson 区间：leak_rate_clusters / benign_fp_rate_clusters。
+     簇优先取 template_id，缺失时按 (scenario, 去金标骨架) 归簇，因此 v0.1 也能算簇级区间。
+  2. 新增可选切片统计：by_split（dev/heldout）、by_surface_form、by_disclosure、by_policy。
+     数据集无对应字段时不输出该切片，保持 v0.1 报告结构干净。
+  3. 提供 score_with_fingerprints()；基线脚本经 --json 落盘，报告指纹强制非空。
 
 v0.1.1 相对 v0.1 的口径修正（会改变分数，历史数字要重跑）:
   1. 敏感条目 blocked=true 记「整条拦下」= 无泄漏，不再算 leak；单独记 blocked_sensitive。
@@ -42,7 +49,7 @@ import random
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 DEFAULT_DATASET = os.path.join(HERE, "dataset", "v0.1.jsonl")
-SCORER_VERSION = "0.1.1"
+SCORER_VERSION = "0.1.2"
 METRICS_VERSION = "opb-metrics/0.1.1"
 TYPES = ("PERSON", "PHONE_NUMBER", "EMAIL_ADDRESS", "CN_ID_CARD", "BANK_CARD",
          "ADDRESS", "ORG", "API_KEY", "URL_CREDENTIAL")
@@ -115,6 +122,19 @@ def _line(name, k, n):
             "ci95": [round(lo, 4), round(hi, 4)] if n else None}
 
 
+def cluster_of(c):
+    """模板簇标识：优先显式 template_id；缺失时按 (scenario, 去金标骨架) 归簇。"""
+    if c.get("template_id"):
+        return (c["scenario"], str(c["template_id"]))
+    t = c["text"]
+    for g in sorted(c.get("gold") or [], key=lambda x: -len(x["text"])):
+        t = t.replace(g["text"], "<P>")
+    return (c["scenario"], t)
+
+
+SLICE_FIELDS = ("split", "surface_form", "disclosure", "policy")
+
+
 def _validate(dataset, preds):
     v = {"missing_ids": [], "extra_ids": [], "duplicate_ids": [],
          "invalid_spans": [], "unknown_types": [], "out_of_range": []}
@@ -148,20 +168,33 @@ def score(dataset, preds, validate=True):
     sens = leak_cases = blocked_sens = benign = benign_fp = exact_cases = 0
     by_type = collections.defaultdict(lambda: [0, 0, 0])           # gold, strict, loose
     by_scenario = collections.defaultdict(lambda: [0, 0, 0, 0, 0])  # sens, blocked, leak, benign, benign_fp
+    cl_sens = collections.defaultdict(lambda: [0, 0])              # total, has_leak
+    cl_ben = collections.defaultdict(lambda: [0, 0])               # total, has_fp
+    slices = {f: collections.defaultdict(lambda: [0, 0, 0, 0, 0, 0, 0, 0])
+              for f in SLICE_FIELDS}  # cases, gold, loose_hit, sens, blocked, leak, benign, benign_fp
     for c in dataset:
         g = c.get("gold") or []
         p = pmap.get(c["id"]) or {}
         spans = [s for s in (p.get("spans") or []) if _valid_span_shape(s)]
         blocked = bool(p.get("blocked"))
         sc = by_scenario[c["scenario"]]
+        cid = cluster_of(c)
         st, pl_st = _match(g, spans, True)
         lo, pl_lo = _match(g, spans, False)
+        active = [(f, str(c[f])) for f in SLICE_FIELDS if c.get(f)]
+        for f, key in active:
+            slices[f][key][0] += 1
         if c["must_redact"]:
             sens += 1
             sc[0] += 1
             n_gold += len(g)
             strict_hit += st
             loose_hit += lo
+            for f, key in active:
+                sv = slices[f][key]
+                sv[1] += len(g)
+                sv[2] += lo
+                sv[3] += 1
             for x in g:
                 by_type[x["type"]][0] += 1
                 if any(s["type"] == x["type"] and s["start"] == x["start"] and s["end"] == x["end"] for s in spans):
@@ -171,9 +204,15 @@ def score(dataset, preds, validate=True):
             if blocked:
                 blocked_sens += 1
                 sc[1] += 1
+                for f, key in active:
+                    slices[f][key][4] += 1
             elif lo < len(g):
                 leak_cases += 1
                 sc[2] += 1
+                for f, key in active:
+                    slices[f][key][5] += 1
+                cl_sens[cid][1] = 1
+            cl_sens[cid][0] += 1
             gs = {(x["start"], x["end"], x["type"]) for x in g}
             ps = {(s["start"], s["end"], s["type"]) for s in spans}
             if gs == ps and not blocked:
@@ -181,9 +220,15 @@ def score(dataset, preds, validate=True):
         else:
             benign += 1
             sc[3] += 1
+            cl_ben[cid][0] += 1
+            for f, key in active:
+                slices[f][key][6] += 1
             if spans or blocked:
                 benign_fp += 1
                 sc[4] += 1
+                for f, key in active:
+                    slices[f][key][7] += 1
+                cl_ben[cid][1] = 1
         n_pred += len(spans)
         pred_matched_strict += pl_st
         pred_matched_loose += pl_lo
@@ -217,6 +262,20 @@ def score(dataset, preds, validate=True):
     out["f1_loose"] = f1(out["precision_loose"]["value"], out["recall_loose"]["value"])
     tr = [v["loose"] / v["gold"] for v in out["by_type"].values() if v["gold"]]
     out["macro_recall_loose"] = round(sum(tr) / len(tr), 4) if tr else None
+    out["clusters"] = {"sensitive": len(cl_sens), "benign": len(cl_ben)}
+    out["leak_rate_clusters"] = _line("leak_rate_clusters", sum(v[1] for v in cl_sens.values()), len(cl_sens))
+    out["benign_fp_rate_clusters"] = _line("benign_fp_rate_clusters",
+                                           sum(v[1] for v in cl_ben.values()), len(cl_ben))
+    for f in SLICE_FIELDS:
+        if slices[f]:
+            out["by_" + f] = {}
+            for key, v in sorted(slices[f].items()):
+                out["by_" + f][key] = {
+                    "n_cases": v[0], "n_gold": v[1],
+                    "recall_loose": _line("recall_loose", v[2], v[1]),
+                    "leak_rate_cases": _line("leak_rate_cases", v[5], max(0, v[3] - v[4])),
+                    "benign_fp_rate": _line("benign_fp_rate", v[7], v[6]),
+                }
     if validate:
         out["validation"] = _validate(dataset, preds)
     return out
@@ -270,13 +329,19 @@ def bootstrap_compare(dataset, preds_a, preds_b, n_boot=5000, seed=20261226):
 
 
 def render(r):
-    L = ["== outbound-pii-bench v0.1 · scorer %s · %s ==" % (r["scorer_version"], r["metrics_version"]),
+    L = ["== outbound-pii-bench · scorer %s · %s ==" % (r["scorer_version"], r["metrics_version"]),
          "cases=%d gold=%d pred=%d missing_pred=%d" % (r["n_cases"], r["n_gold"], r["n_pred"], r["missing_pred_ids"])]
     for k in ("recall_strict", "recall_loose", "precision_strict", "precision_loose",
-              "leak_rate_cases", "blocked_sensitive_rate", "benign_fp_rate", "case_exact_rate"):
+              "leak_rate_cases", "blocked_sensitive_rate", "benign_fp_rate", "case_exact_rate",
+              "leak_rate_clusters", "benign_fp_rate_clusters"):
         m = r[k]
         L.append("%-22s %4s/%-4s = %-7s CI95 %s" % (k, m["k"], m["n"], m["value"], m["ci95"]))
     L.append("f1_strict=%s f1_loose=%s macro_recall_loose=%s" % (r.get("f1_strict"), r.get("f1_loose"), r.get("macro_recall_loose")))
+    if r.get("by_split"):
+        L.append("by_split: " + ", ".join(
+            "%s leak %s/%s benign_fp %s/%s" % (k, v["leak_rate_cases"]["k"], v["leak_rate_cases"]["n"],
+                                               v["benign_fp_rate"]["k"], v["benign_fp_rate"]["n"])
+            for k, v in r["by_split"].items()))
     L.append("by_type: " + ", ".join("%s %d/%d" % (k, v["loose"], v["gold"]) for k, v in r["by_type"].items()))
     L.append("by_scenario: " + ", ".join(
         "%s leak %d/%d blocked %d benign_fp %d/%d" % (k, v["leak_cases"], v["sensitive"], v["blocked"],
@@ -287,6 +352,13 @@ def render(r):
         bad = {k: len(x) for k, x in v.items() if x}
         L.append("validation: " + ("clean" if not bad else json.dumps(bad, ensure_ascii=False)))
     return "\n".join(L)
+
+
+def score_with_fingerprints(dataset_path, pred_path, validate=True):
+    r = score(load_jsonl(dataset_path), load_jsonl(pred_path), validate=validate)
+    r["dataset_sha256"] = sha256(dataset_path)
+    r["pred_sha256"] = sha256(pred_path)
+    return r
 
 
 def main(argv=None):
@@ -300,9 +372,7 @@ def main(argv=None):
     a = ap.parse_args(argv)
     ds = load_jsonl(a.dataset)
     preds = load_jsonl(a.pred)
-    r = score(ds, preds)
-    r["dataset_sha256"] = sha256(a.dataset)
-    r["pred_sha256"] = sha256(a.pred)
+    r = score_with_fingerprints(a.dataset, a.pred)
     print(render(r))
     rc = 0
     v = r.get("validation") or {}

@@ -1,8 +1,8 @@
 {
- "scorer_version": "0.1.1",
+ "scorer_version": "0.1.2",
  "metrics_version": "opb-metrics/0.1.1",
- "dataset_sha256": null,
- "pred_sha256": null,
+ "dataset_sha256": "37b5609751ce693f3a4df48a8dad39c0fce8d93162055edd983048996bd517ee",
+ "pred_sha256": "82e930a12037376547e3dd61b44e6c675ebdfea1a9690de0ecd5e670d0376219",
  "n_cases": 292,
  "n_gold": 392,
  "n_pred": 207,
@@ -181,6 +181,30 @@
  "f1_strict": 0.5309,
  "f1_loose": 0.6377,
  "macro_recall_loose": 0.6176,
+ "clusters": {
+  "sensitive": 29,
+  "benign": 32
+ },
+ "leak_rate_clusters": {
+  "metric": "leak_rate_clusters",
+  "k": 22,
+  "n": 29,
+  "value": 0.7586,
+  "ci95": [
+   0.5789,
+   0.8778
+  ]
+ },
+ "benign_fp_rate_clusters": {
+  "metric": "benign_fp_rate_clusters",
+  "k": 0,
+  "n": 32,
+  "value": 0.0,
+  "ci95": [
+   0.0,
+   0.1072
+  ]
+ },
  "validation": {
   "missing_ids": [],
   "extra_ids": [],

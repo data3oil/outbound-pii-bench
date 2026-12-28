@@ -1,5 +1,15 @@
 # 变更记录
 
+## 0.1.2 (2026-12-28) · 数据 v0.2
+
+指标口径 `opb-metrics/0.1.1` 不变，0.1.1 的历史报告继续有效（只是不含新增字段）：
+- 新增 `make_dataset_v02.py` 与 `dataset/v0.2.jsonl`：788 条（648 敏感 / 140 良性 / 648 金标），6×9 覆盖矩阵 54 格全满，每格 2 条独立句式，9 类实体各 72 个金标；122 个模板簇，按簇固定 `dev` 394 / `heldout` 394，两集无共享句式。
+- 新增 4 种 `surface_form`（plain / delimited / obfuscated / structured）、`disclosure`、`policy`、`benign_trap`、`template_id`、`split` 字段；6 类良性近邻陷阱让朴素正则产生 120/140 误伤（v0.1 为 0/60）。
+- 评分器新增附加字段 `leak_rate_clusters` / `benign_fp_rate_clusters`（条目级与模板簇级 Wilson 区间并列）与 `by_split` / `by_surface_form` / `by_disclosure` / `by_policy` 切片；提供 `score_with_fingerprints()`。
+- 修复 `baselines/naive_baseline.py` 绕过 `score.py --json` 导致报告指纹为 null 的问题；v0.1 / v0.2 两份基线报告均带 `dataset_sha256` 与 `pred_sha256`。
+- 补 `LICENSE`（Apache-2.0 全文）、`DATASET_CARD.md`、`CITATION.cff`、`docs/类型映射.md`、`docs/英文摘要与Topics.md`；同步 README、协议、方法论与 CI。
+- 自检扩到 v0.1 + v0.2：覆盖矩阵、校验位、dev/heldout 无交集、簇级区间可复现、良性陷阱误伤均入断言。v0.1 数据与基线数字保持不变。
+
 ## 0.1.1 (2026-12-26)
 
 评分器口径修正（会改变历史分数，v0.1 的报告需要重跑）：

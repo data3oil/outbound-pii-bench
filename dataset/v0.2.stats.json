@@ -1,0 +1,58 @@
+{
+ "version": "v0.2",
+ "seed": 20261228,
+ "n": 788,
+ "sensitive": 648,
+ "benign": 140,
+ "gold_spans": 648,
+ "clusters": 122,
+ "by_split": {
+  "dev": 394,
+  "heldout": 394
+ },
+ "by_scenario": {
+  "file_snippet": 138,
+  "memory_note": 128,
+  "system_prompt": 128,
+  "tool_args": 118,
+  "tool_result": 138,
+  "user_prompt": 138
+ },
+ "by_type": {
+  "ADDRESS": 72,
+  "API_KEY": 72,
+  "BANK_CARD": 72,
+  "CN_ID_CARD": 72,
+  "EMAIL_ADDRESS": 72,
+  "ORG": 72,
+  "PERSON": 72,
+  "PHONE_NUMBER": 72,
+  "URL_CREDENTIAL": 72
+ },
+ "by_surface_form": {
+  "delimited": 108,
+  "obfuscated": 180,
+  "plain": 356,
+  "structured": 144
+ },
+ "by_disclosure": {
+  "direct": 504,
+  "none": 140,
+  "quasi": 144
+ },
+ "by_policy": {
+  "benign": 140,
+  "generalize": 144,
+  "must_redact": 504
+ },
+ "by_benign_trap": {
+  "false_api_example": 20,
+  "false_bank_16": 20,
+  "false_id_18": 20,
+  "false_org_public": 20,
+  "false_person_role": 20,
+  "false_phone_11": 20,
+  "ordinary": 20
+ },
+ "coverage_cells": 54
+}

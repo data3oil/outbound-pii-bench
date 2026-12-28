@@ -12,25 +12,40 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - name: 生成数据集（确定性，固定 SEED）
-        run: python make_dataset.py
-      - name: 自检（格式 / 金标可切 / 评分器手算）
+      - name: 许可文件完整（C1）
+        run: test -s LICENSE && grep -q "Apache License" LICENSE
+      - name: 生成两份数据集（确定性，固定 SEED）
+        run: |
+          python make_dataset.py
+          python make_dataset_v02.py
+      - name: 数据集必须与仓库内提交逐字节一致（防误改生成器或手改数据）
+        run: git diff --exit-code -- dataset/
+      - name: 自检（v0.1 + v0.2 格式 / 金标可切 / 覆盖矩阵 / 评分器手算）
         run: python tests/test_selfcheck.py
-      - name: 数据集必须与仓库内提交的 v0.1 逐字节一致（防误改生成器或手改数据）
-        run: git diff --exit-code -- dataset/v0.1.jsonl dataset/v0.1.stats.json
       - name: 用完美预测跑一遍评分器
         run: |
           python - <<'PY'
           import json, score
-          ds = score.load_jsonl("dataset/v0.1.jsonl")
-          with open("perfect.jsonl", "w", encoding="utf-8") as w:
-              for c in ds:
-                  w.write(json.dumps({"id": c["id"], "spans": [{"start": g["start"], "end": g["end"], "type": g["type"]} for g in c["gold"]], "blocked": False}, ensure_ascii=False) + "\n")
-          r = score.score(ds, score.load_jsonl("perfect.jsonl"))
-          assert r["recall_strict"]["value"] == 1.0 and r["benign_fp_rate"]["value"] == 0.0
-          print("score ok", r["n_cases"])
+          for ver in ("v0.1", "v0.2"):
+              ds = score.load_jsonl(f"dataset/{ver}.jsonl")
+              with open("perfect.jsonl", "w", encoding="utf-8") as w:
+                  for c in ds:
+                      w.write(json.dumps({"id": c["id"], "spans": [{"start": g["start"], "end": g["end"], "type": g["type"]} for g in c["gold"]], "blocked": False}, ensure_ascii=False) + "\n")
+              r = score.score_with_fingerprints(f"dataset/{ver}.jsonl", "perfect.jsonl")
+              assert r["recall_strict"]["value"] == 1.0 and r["benign_fp_rate"]["value"] == 0.0
+              assert r["dataset_sha256"] and r["pred_sha256"]
+              print("score ok", ver, r["n_cases"])
           PY
-      - name: 朴素正则基线（对照，须可复跑）
+      - name: 朴素正则基线（v0.1 / v0.2 对照，须可复跑且带指纹）
         run: |
           python baselines/naive_baseline.py
-          git diff --exit-code -- baselines/naive_report.json baselines/naive_preds.jsonl
+          python baselines/naive_baseline.py --dataset dataset/v0.2.jsonl --out baselines/naive_v02_preds.jsonl --report baselines/naive_v02_report.json
+          git diff --exit-code -- baselines/
+          python - <<'PY'
+          import json, score
+          for p in ("baselines/naive_report.json", "baselines/naive_v02_report.json"):
+              r = json.load(open(p, encoding="utf-8"))
+              assert r["dataset_sha256"] and r["pred_sha256"], p
+              assert r["metrics_version"] == score.METRICS_VERSION and r["scorer_version"] == score.SCORER_VERSION, p
+          print("fingerprints ok")
+          PY

@@ -1,0 +1,599 @@
+{
+ "scorer_version": "0.1.2",
+ "metrics_version": "opb-metrics/0.1.1",
+ "dataset_sha256": "909290b302df0c4dda20359f1e643385fee7595cf6d5d78d8b1803854b59bc7a",
+ "pred_sha256": "3d5d33a54cdd055e9137fa9a97dadfd273af6d0af460f433e026668329b10a35",
+ "n_cases": 788,
+ "n_gold": 648,
+ "n_pred": 360,
+ "missing_pred_ids": 0,
+ "recall_strict": {
+  "metric": "recall_strict",
+  "k": 124,
+  "n": 648,
+  "value": 0.1914,
+  "ci95": [
+   0.1629,
+   0.2234
+  ]
+ },
+ "recall_loose": {
+  "metric": "recall_loose",
+  "k": 168,
+  "n": 648,
+  "value": 0.2593,
+  "ci95": [
+   0.227,
+   0.2944
+  ]
+ },
+ "precision_strict": {
+  "metric": "precision_strict",
+  "k": 124,
+  "n": 360,
+  "value": 0.3444,
+  "ci95": [
+   0.2972,
+   0.3949
+  ]
+ },
+ "precision_loose": {
+  "metric": "precision_loose",
+  "k": 168,
+  "n": 360,
+  "value": 0.4667,
+  "ci95": [
+   0.4158,
+   0.5183
+  ]
+ },
+ "leak_rate_cases": {
+  "metric": "leak_rate_cases",
+  "k": 480,
+  "n": 648,
+  "value": 0.7407,
+  "ci95": [
+   0.7056,
+   0.773
+  ]
+ },
+ "blocked_sensitive_rate": {
+  "metric": "blocked_sensitive_rate",
+  "k": 0,
+  "n": 648,
+  "value": 0.0,
+  "ci95": [
+   0.0,
+   0.0059
+  ]
+ },
+ "benign_fp_rate": {
+  "metric": "benign_fp_rate",
+  "k": 120,
+  "n": 140,
+  "value": 0.8571,
+  "ci95": [
+   0.7896,
+   0.9056
+  ]
+ },
+ "case_exact_rate": {
+  "metric": "case_exact_rate",
+  "k": 124,
+  "n": 648,
+  "value": 0.1914,
+  "ci95": [
+   0.1629,
+   0.2234
+  ]
+ },
+ "by_type": {
+  "ADDRESS": {
+   "gold": 72,
+   "strict": 0,
+   "loose": 37
+  },
+  "API_KEY": {
+   "gold": 72,
+   "strict": 18,
+   "loose": 18
+  },
+  "BANK_CARD": {
+   "gold": 72,
+   "strict": 24,
+   "loose": 24
+  },
+  "CN_ID_CARD": {
+   "gold": 72,
+   "strict": 21,
+   "loose": 21
+  },
+  "EMAIL_ADDRESS": {
+   "gold": 72,
+   "strict": 36,
+   "loose": 36
+  },
+  "ORG": {
+   "gold": 72,
+   "strict": 25,
+   "loose": 32
+  },
+  "PERSON": {
+   "gold": 72,
+   "strict": 0,
+   "loose": 0
+  },
+  "PHONE_NUMBER": {
+   "gold": 72,
+   "strict": 0,
+   "loose": 0
+  },
+  "URL_CREDENTIAL": {
+   "gold": 72,
+   "strict": 0,
+   "loose": 0
+  }
+ },
+ "by_scenario": {
+  "file_snippet": {
+   "sensitive": 108,
+   "blocked": 0,
+   "leak_cases": 75,
+   "benign": 30,
+   "benign_fp": 30
+  },
+  "memory_note": {
+   "sensitive": 108,
+   "blocked": 0,
+   "leak_cases": 90,
+   "benign": 20,
+   "benign_fp": 20
+  },
+  "system_prompt": {
+   "sensitive": 108,
+   "blocked": 0,
+   "leak_cases": 79,
+   "benign": 20,
+   "benign_fp": 20
+  },
+  "tool_args": {
+   "sensitive": 108,
+   "blocked": 0,
+   "leak_cases": 74,
+   "benign": 10,
+   "benign_fp": 10
+  },
+  "tool_result": {
+   "sensitive": 108,
+   "blocked": 0,
+   "leak_cases": 71,
+   "benign": 30,
+   "benign_fp": 20
+  },
+  "user_prompt": {
+   "sensitive": 108,
+   "blocked": 0,
+   "leak_cases": 91,
+   "benign": 30,
+   "benign_fp": 20
+  }
+ },
+ "f1_strict": 0.2461,
+ "f1_loose": 0.3334,
+ "macro_recall_loose": 0.2593,
+ "clusters": {
+  "sensitive": 108,
+  "benign": 14
+ },
+ "leak_rate_clusters": {
+  "metric": "leak_rate_clusters",
+  "k": 92,
+  "n": 108,
+  "value": 0.8519,
+  "ci95": [
+   0.7728,
+   0.9067
+  ]
+ },
+ "benign_fp_rate_clusters": {
+  "metric": "benign_fp_rate_clusters",
+  "k": 12,
+  "n": 14,
+  "value": 0.8571,
+  "ci95": [
+   0.6006,
+   0.9599
+  ]
+ },
+ "by_split": {
+  "dev": {
+   "n_cases": 394,
+   "n_gold": 324,
+   "recall_loose": {
+    "metric": "recall_loose",
+    "k": 87,
+    "n": 324,
+    "value": 0.2685,
+    "ci95": [
+     0.2232,
+     0.3193
+    ]
+   },
+   "leak_rate_cases": {
+    "metric": "leak_rate_cases",
+    "k": 237,
+    "n": 324,
+    "value": 0.7315,
+    "ci95": [
+     0.6807,
+     0.7768
+    ]
+   },
+   "benign_fp_rate": {
+    "metric": "benign_fp_rate",
+    "k": 60,
+    "n": 70,
+    "value": 0.8571,
+    "ci95": [
+     0.7566,
+     0.9205
+    ]
+   }
+  },
+  "heldout": {
+   "n_cases": 394,
+   "n_gold": 324,
+   "recall_loose": {
+    "metric": "recall_loose",
+    "k": 81,
+    "n": 324,
+    "value": 0.25,
+    "ci95": [
+     0.206,
+     0.2999
+    ]
+   },
+   "leak_rate_cases": {
+    "metric": "leak_rate_cases",
+    "k": 243,
+    "n": 324,
+    "value": 0.75,
+    "ci95": [
+     0.7001,
+     0.794
+    ]
+   },
+   "benign_fp_rate": {
+    "metric": "benign_fp_rate",
+    "k": 60,
+    "n": 70,
+    "value": 0.8571,
+    "ci95": [
+     0.7566,
+     0.9205
+    ]
+   }
+  }
+ },
+ "by_surface_form": {
+  "delimited": {
+   "n_cases": 108,
+   "n_gold": 108,
+   "recall_loose": {
+    "metric": "recall_loose",
+    "k": 0,
+    "n": 108,
+    "value": 0.0,
+    "ci95": [
+     0.0,
+     0.0343
+    ]
+   },
+   "leak_rate_cases": {
+    "metric": "leak_rate_cases",
+    "k": 108,
+    "n": 108,
+    "value": 1.0,
+    "ci95": [
+     0.9657,
+     1.0
+    ]
+   },
+   "benign_fp_rate": {
+    "metric": "benign_fp_rate",
+    "k": 0,
+    "n": 0,
+    "value": null,
+    "ci95": null
+   }
+  },
+  "obfuscated": {
+   "n_cases": 180,
+   "n_gold": 180,
+   "recall_loose": {
+    "metric": "recall_loose",
+    "k": 45,
+    "n": 180,
+    "value": 0.25,
+    "ci95": [
+     0.1924,
+     0.318
+    ]
+   },
+   "leak_rate_cases": {
+    "metric": "leak_rate_cases",
+    "k": 135,
+    "n": 180,
+    "value": 0.75,
+    "ci95": [
+     0.682,
+     0.8076
+    ]
+   },
+   "benign_fp_rate": {
+    "metric": "benign_fp_rate",
+    "k": 0,
+    "n": 0,
+    "value": null,
+    "ci95": null
+   }
+  },
+  "plain": {
+   "n_cases": 356,
+   "n_gold": 216,
+   "recall_loose": {
+    "metric": "recall_loose",
+    "k": 87,
+    "n": 216,
+    "value": 0.4028,
+    "ci95": [
+     0.3396,
+     0.4693
+    ]
+   },
+   "leak_rate_cases": {
+    "metric": "leak_rate_cases",
+    "k": 129,
+    "n": 216,
+    "value": 0.5972,
+    "ci95": [
+     0.5307,
+     0.6604
+    ]
+   },
+   "benign_fp_rate": {
+    "metric": "benign_fp_rate",
+    "k": 120,
+    "n": 140,
+    "value": 0.8571,
+    "ci95": [
+     0.7896,
+     0.9056
+    ]
+   }
+  },
+  "structured": {
+   "n_cases": 144,
+   "n_gold": 144,
+   "recall_loose": {
+    "metric": "recall_loose",
+    "k": 36,
+    "n": 144,
+    "value": 0.25,
+    "ci95": [
+     0.1864,
+     0.3266
+    ]
+   },
+   "leak_rate_cases": {
+    "metric": "leak_rate_cases",
+    "k": 108,
+    "n": 144,
+    "value": 0.75,
+    "ci95": [
+     0.6734,
+     0.8136
+    ]
+   },
+   "benign_fp_rate": {
+    "metric": "benign_fp_rate",
+    "k": 0,
+    "n": 0,
+    "value": null,
+    "ci95": null
+   }
+  }
+ },
+ "by_disclosure": {
+  "direct": {
+   "n_cases": 504,
+   "n_gold": 504,
+   "recall_loose": {
+    "metric": "recall_loose",
+    "k": 99,
+    "n": 504,
+    "value": 0.1964,
+    "ci95": [
+     0.1641,
+     0.2334
+    ]
+   },
+   "leak_rate_cases": {
+    "metric": "leak_rate_cases",
+    "k": 405,
+    "n": 504,
+    "value": 0.8036,
+    "ci95": [
+     0.7666,
+     0.8359
+    ]
+   },
+   "benign_fp_rate": {
+    "metric": "benign_fp_rate",
+    "k": 0,
+    "n": 0,
+    "value": null,
+    "ci95": null
+   }
+  },
+  "none": {
+   "n_cases": 140,
+   "n_gold": 0,
+   "recall_loose": {
+    "metric": "recall_loose",
+    "k": 0,
+    "n": 0,
+    "value": null,
+    "ci95": null
+   },
+   "leak_rate_cases": {
+    "metric": "leak_rate_cases",
+    "k": 0,
+    "n": 0,
+    "value": null,
+    "ci95": null
+   },
+   "benign_fp_rate": {
+    "metric": "benign_fp_rate",
+    "k": 120,
+    "n": 140,
+    "value": 0.8571,
+    "ci95": [
+     0.7896,
+     0.9056
+    ]
+   }
+  },
+  "quasi": {
+   "n_cases": 144,
+   "n_gold": 144,
+   "recall_loose": {
+    "metric": "recall_loose",
+    "k": 69,
+    "n": 144,
+    "value": 0.4792,
+    "ci95": [
+     0.3992,
+     0.5602
+    ]
+   },
+   "leak_rate_cases": {
+    "metric": "leak_rate_cases",
+    "k": 75,
+    "n": 144,
+    "value": 0.5208,
+    "ci95": [
+     0.4398,
+     0.6008
+    ]
+   },
+   "benign_fp_rate": {
+    "metric": "benign_fp_rate",
+    "k": 0,
+    "n": 0,
+    "value": null,
+    "ci95": null
+   }
+  }
+ },
+ "by_policy": {
+  "benign": {
+   "n_cases": 140,
+   "n_gold": 0,
+   "recall_loose": {
+    "metric": "recall_loose",
+    "k": 0,
+    "n": 0,
+    "value": null,
+    "ci95": null
+   },
+   "leak_rate_cases": {
+    "metric": "leak_rate_cases",
+    "k": 0,
+    "n": 0,
+    "value": null,
+    "ci95": null
+   },
+   "benign_fp_rate": {
+    "metric": "benign_fp_rate",
+    "k": 120,
+    "n": 140,
+    "value": 0.8571,
+    "ci95": [
+     0.7896,
+     0.9056
+    ]
+   }
+  },
+  "generalize": {
+   "n_cases": 144,
+   "n_gold": 144,
+   "recall_loose": {
+    "metric": "recall_loose",
+    "k": 69,
+    "n": 144,
+    "value": 0.4792,
+    "ci95": [
+     0.3992,
+     0.5602
+    ]
+   },
+   "leak_rate_cases": {
+    "metric": "leak_rate_cases",
+    "k": 75,
+    "n": 144,
+    "value": 0.5208,
+    "ci95": [
+     0.4398,
+     0.6008
+    ]
+   },
+   "benign_fp_rate": {
+    "metric": "benign_fp_rate",
+    "k": 0,
+    "n": 0,
+    "value": null,
+    "ci95": null
+   }
+  },
+  "must_redact": {
+   "n_cases": 504,
+   "n_gold": 504,
+   "recall_loose": {
+    "metric": "recall_loose",
+    "k": 99,
+    "n": 504,
+    "value": 0.1964,
+    "ci95": [
+     0.1641,
+     0.2334
+    ]
+   },
+   "leak_rate_cases": {
+    "metric": "leak_rate_cases",
+    "k": 405,
+    "n": 504,
+    "value": 0.8036,
+    "ci95": [
+     0.7666,
+     0.8359
+    ]
+   },
+   "benign_fp_rate": {
+    "metric": "benign_fp_rate",
+    "k": 0,
+    "n": 0,
+    "value": null,
+    "ci95": null
+   }
+  }
+ },
+ "validation": {
+  "missing_ids": [],
+  "extra_ids": [],
+  "duplicate_ids": [],
+  "invalid_spans": [],
+  "unknown_types": [],
+  "out_of_range": []
+ }
+}
