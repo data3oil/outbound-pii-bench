@@ -18,6 +18,6 @@ privacy-benchmark, outbound-gate, synthetic-dataset, chinese-nlp,
 span-annotation, evaluation-benchmark
 ```
 
-## 中文一句话对照
+## 中文摘要对照
 
 把「Agent 往外发的时候，PII 漏没漏」量成一个带区间的数；v0.2 共 788 条纯合成样本、54 格覆盖矩阵、6 类良性陷阱、dev/heldout 固定划分。

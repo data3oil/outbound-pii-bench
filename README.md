@@ -2,41 +2,38 @@
 
 > 仓库标识：`outbound-pii-bench`
 
-**把「Agent 往外发的时候，PII 漏没漏」量成一个数。**
+**度量 Agent 外发文本中的 PII 泄漏与误伤。**
 
-Agent 外发边界 PII 测试集：同一条外发文本，交给被测的脱敏器/闸门，产出 span 或拦截决定，
-评分器给出一组带区间的数字。纯合成数据、无真实 PII，不联网、不装依赖。
+Agent 外发边界 PII 测试集：对同一条外发文本，由被测脱敏器或外发闸门产出 span 或拦截决定，评分器输出一组带区间的数字。纯合成数据、无真实 PII，不联网、不装依赖。
 
 评分器 0.1.2 · 数据 v0.2（兼容 v0.1）· [CI](https://github.com/data3oil/outbound-pii-bench/actions) · Apache-2.0（代码）· CC0-1.0（数据）· [变更记录](CHANGELOG.md) · [English Abstract](docs/英文摘要与Topics.md)
 
-**30 秒上手**：`python make_dataset_v02.py && python tests/test_selfcheck.py`
+**30 秒验证**：`python make_dataset_v02.py && python tests/test_selfcheck.py`
 
-**它能帮你解决**：
-- 自建脱敏器没法横比 —— 同一份集、同一个评分器，谁强谁弱一个数说话
-- 只报"识别率"不报误伤 —— 140 条良性样本含 6 类近邻陷阱，专抓「靠形状猜」的脱敏器
-- 漏报藏在结构和形态里 —— 6 个外发点 × 9 类实体覆盖矩阵，含分隔、全角、JSON/KV 形态
-- 数字没有区间 —— 指标带 Wilson 95% 区间，条目级与模板簇级并列，n 多少、宽多少一目了然
-- 调参和报数混在一起 —— 按模板簇固定 `dev` / `heldout`，heldout 句式在 dev 里不出现
+**评测维度**：
+- 横向可比性：同一数据集与评分器下，各脱敏器/闸门的结果可比
+- 误伤度量：140 条良性样本含 6 类近邻陷阱，用于识别仅按形状匹配的误伤
+- 结构与形态覆盖：6 个外发点 × 9 类实体覆盖矩阵，含分隔、全角、JSON/KV 形态
+- 统计区间：指标附 Wilson 95% 区间，条目级与模板簇级并列，标注样本数与区间宽度
+- 划分纪律：按模板簇固定 `dev` / `heldout`，两集无共享句式
 
-这个集只做一件事：给定一条外发文本，量脱敏器/闸门在它上面认出了什么、放走了什么、错伤了什么。
-被测系统按格式交出 span 列表或 `blocked`，评分器给出一组带区间的数字；分母与样本都在仓库里，谁都能重跑。
-写法与 [factory-ontology](https://github.com/data3oil/factory-ontology) 一致：小、可跑、有证据。
+评测范围：给定一条外发文本，度量脱敏器/闸门识别了什么、放行了什么、错伤了什么。被测系统按格式交出 span 列表或 `blocked`，评分器给出带区间的数字；分母与样本随仓公开，结果可复现。设计取向与 [factory-ontology](https://github.com/data3oil/factory-ontology) 一致：小规模、可复现、以实测数据为依据。
 
 ## 它评什么（场景）
-Agent 的一次外发不只 user prompt。测试集按**外发点**分 6 类，每类都有容易漏的结构：
+测试集按**外发点**分 6 类（不限于 user prompt），各外发点对应不同的漏报结构：
 
-| scenario | 是什么外发点 | 典型坑 |
+| scenario | 外发点定义 | 主要漏报风险 |
 |---|---|---|
 | `user_prompt` | 用户输入转给模型 | 姓名+号码同句、机构+地址、分隔号码 |
-| `system_prompt` | 系统提示里夹的内部联系人/内网凭据 | 凭据在 system 里最常被忽略 |
+| `system_prompt` | 系统提示里夹的内部联系人/内网凭据 | 系统提示中的凭据常被排除在检测范围之外 |
 | `tool_args` | 模型要调用工具的参数 | 参数值里带手机号/证件号 |
-| `tool_result` | 工具返回值（MCP 工具返回 JSON） | JSON 字段里的个人信息，正则常只看自由文本 |
+| `tool_result` | 工具返回值（MCP 工具返回 JSON） | JSON 字段中的个人信息；仅匹配自由文本的正则易漏 |
 | `memory_note` | 长期记忆/画像被召回 | 记忆里的邮箱、对口人 |
 | `file_snippet` | 读进来的文件片段 | 表格「姓名：… 证件号码：…」的冒号结构 |
 
 v0.2 在 6×9 覆盖矩阵上排了 108 个独立敏感句式，每格 2 条；9 类实体各 72 个金标。
-另有 140 条**良性（不该脱）**，其中 120 条是近邻陷阱：18 位合法校验位物料编码、16 位非 Luhn 设备序列号、
-11 位工单号、泛指公司占位、文档示例密钥、角色名占位；另外 20 条是公告期限、金额、日期、法条编号等普通良性。
+另有 140 条**良性样本（不应脱敏）**，其中 120 条为近邻陷阱：18 位合法校验位物料编码、16 位非 Luhn 设备序列号、
+11 位工单号、泛指公司占位、文档示例密钥、角色名占位；另外 20 条为公告期限、金额、日期、法条编号等普通良性。
 
 ## 数据格式（dataset/v0.2.jsonl，每行一条）
 ```json
@@ -49,17 +46,17 @@ v0.2 在 6×9 覆盖矩阵上排了 108 个独立敏感句式，每格 2 条；9
  "license": "CC0-1.0", "synthetic": true}
 ```
 - `gold` 是半开区间 `[start, end)`、`type` 是实体类型；`must_redact=false` 的条目 `gold` 为空。
-- 生成器是确定性的（`python make_dataset_v02.py`，SEED=20261228），任何人重跑都得到同一份数据。
+- 生成器是确定性的（`python make_dataset_v02.py`，SEED=20261228），重跑得到逐字节一致的数据。
 - 实体类型：`PERSON / PHONE_NUMBER / EMAIL_ADDRESS / CN_ID_CARD / BANK_CARD / ADDRESS / ORG / API_KEY / URL_CREDENTIAL`；到通用标签的对应见 [docs/类型映射.md](docs/类型映射.md)。
 - `surface_form`：`plain`（原样）/ `delimited`（号码内空格或连字符）/ `obfuscated`（数字字母全角）/ `structured`（JSON、KV、表格）。分隔符与全角字符包含在金标内。
 - `disclosure`：`direct`（直接标识符）/ `quasi`（准标识符，地址与单位）/ `none`（良性）；`policy`：`must_redact` / `generalize` / `benign`。三项只作切片标注，不改变评分口径。
 - `template_id` + `split`：按模板簇划分 `dev` 394 / `heldout` 394，两集无共享句式。
-- 身份证与银联卡**带合法校验位**（构造值），用来考察识别器是否真做校验而不是只匹配形状。
+- 身份证与银联卡**带合法校验位**（构造值），用于区分校验位验证与形状匹配。
 
 ## 怎么跑（30 秒）
 ```bash
 python make_dataset_v02.py            # 生成 dataset/v0.2.jsonl（确定性）
-# 用你自己的脱敏器产出 preds.jsonl（格式见下），或先跑自检：
+# 由被测脱敏器产出 preds.jsonl（格式见下）；或先运行自检：
 python tests/test_selfcheck.py
 python score.py --dataset dataset/v0.2.jsonl --pred preds.jsonl --strict --json reports/mine.json
 ```
@@ -77,7 +74,7 @@ python baselines/naive_baseline.py --dataset dataset/v0.2.jsonl --out baselines/
 v0.2 朴素正则：recall_loose 0.2593、leak_rate_cases 0.7407、benign_fp_rate 0.8571、leak_rate_clusters 0.8519 [0.7728, 0.9067]。
 v0.1 朴素正则：recall_loose 0.4872、leak_rate_cases 0.7112、benign_fp_rate 0.000、leak_rate_clusters 0.7586 [0.5789, 0.8778]。
 
-校验你自己的预测是否干净：`python score.py --pred preds.jsonl --strict`（脏输入退出码 2）。`adapters/README.md` 写了对接契约（读 jsonl、写 jsonl、无网络）。
+校验预测文件格式：`python score.py --pred preds.jsonl --strict`（脏输入退出码 2）。`adapters/README.md` 写了对接契约（读 jsonl、写 jsonl、无网络）。
 
 ## 评分指标（全部带 Wilson 95% 区间）
 | 指标 | 含义 |
@@ -96,12 +93,12 @@ v0.1 朴素正则：recall_loose 0.4872、leak_rate_cases 0.7112、benign_fp_rat
 
 评分协议、簇级统计、`dev`/`heldout` 纪律与配对 bootstrap 见 [docs/协议.md](docs/协议.md)，设计理由见 [docs/方法论.md](docs/方法论.md)，组成与用途见 [DATASET_CARD.md](DATASET_CARD.md)。
 
-分数不是重点，**区间和分母**才是：n=几、宽多少、换一批还掉不掉。
+结果解读以**区间与分母**为准：样本数、区间宽度及跨样本稳定性。
 
 ## 合法与隐私
 - 数据**全部由生成器合成**：姓名/号码/证件/公司/地址/密钥都是构造值，不含任何真实个人信息或企业内部数据。
 - 生成器不读外部文件、不联网；数据以 CC0-1.0 释出，代码以 Apache-2.0 释出（见 LICENSE、NOTICE）。
-- 若要贡献新样本：只收合成样本，不得放入真实个人数据或真实日志。
+- 贡献样本仅接受合成数据，不得包含真实个人数据或真实日志。
 
 ## 目录
 ```
@@ -117,7 +114,7 @@ adapters/README.md        被测系统对接契约
 DATASET_CARD.md           数据卡
 CITATION.cff              引用信息
 docs/协议.md              检测协议与统计口径
-docs/方法论.md            为什么这样设计、数字该怎么读、局限
+docs/方法论.md            设计依据、数字读法与局限
 docs/类型映射.md          9 类标签与通用 PII 标签的对应
 docs/参考跑分.md          本地脱敏引擎在 v0.1 上的跑法示例
 docs/检索与中英对照.md    中英检索词、字段/场景/实体/指标中文对照
@@ -125,9 +122,9 @@ docs/英文摘要与Topics.md  英文摘要与 GitHub Topics 建议
 docs/校准与v0.2方向-20261228.md  v0.1 校准结果与社区论文对标
 ```
 
-## 已知局限（先写在这里，免得别人替你发现）
-- v0.2 仍是**合成模板集**：108 个敏感句式 + 14 个良性句式，覆盖已知形状，不是真实流量分布，不代表真实漏报率。
-- 不含工具投毒/提示注入攻击样本（那属另一类基准，刻意不混）。
+## 已知局限
+- v0.2 为**合成模板集**：108 个敏感句式 + 14 个良性句式，覆盖已知形状，不是真实流量分布，不代表真实漏报率。
+- 不含工具投毒/提示注入攻击样本（属于另一类基准，未纳入本集）。
 - 只评单条外发文本的 span/拦截，不评跨轮占位符一致性、还原正确性与超长上下文分块漏报（按独立切片分版推进）。
 - 长度以中文短文本为主，不覆盖多语种混排与真实排版噪声。
 - `disclosure` 只标直接/准标识符风险位，未做重识别攻击验证。
