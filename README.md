@@ -6,14 +6,16 @@
 
 Agent 外发边界 PII 测试集：对同一条外发文本，由被测脱敏器或外发闸门产出 span 或拦截决定，评分器输出一组带区间的数字。纯合成数据、无真实 PII，不联网、不装依赖。
 
-评分器 0.1.2 · 数据 v0.2（兼容 v0.1）· [CI](https://github.com/data3oil/outbound-pii-bench/actions) · Apache-2.0（代码）· CC0-1.0（数据）· [变更记录](CHANGELOG.md) · [English Abstract](docs/英文摘要与Topics.md)
+评分器 0.1.3 · 数据 v0.3（兼容 v0.2 / v0.1）· [CI](https://github.com/data3oil/outbound-pii-bench/actions) · Apache-2.0（代码）· CC0-1.0（数据）· [变更记录](CHANGELOG.md) · [English Abstract](docs/英文摘要与Topics.md)
 
-**30 秒验证**：`python make_dataset_v02.py && python tests/test_selfcheck.py`
+**30 秒验证**：`python make_dataset_v03.py && python tests/test_selfcheck.py`
 
 **评测维度**：
 - 横向可比性：同一数据集与评分器下，各脱敏器/闸门的结果可比
-- 误伤度量：140 条良性样本含 6 类近邻陷阱，用于识别仅按形状匹配的误伤
+- 误伤度量：164 条良性样本含 6 类近邻陷阱，用于识别仅按形状匹配的误伤
+- 上下文判别：24 组最小对，同一实体串正反两句，一句必脱、一句不脱，用 `pair_pass_rate` 量上下文翻转能力
 - 结构与形态覆盖：6 个外发点 × 9 类实体覆盖矩阵，含分隔、全角、JSON/KV 形态
+- 多实体与整篇：独立 `multi_entity` 与 `document` 切片，文档级按「漏一个即不安全」判定
 - 统计区间：指标附 Wilson 95% 区间，条目级与模板簇级并列，标注样本数与区间宽度
 - 划分纪律：按模板簇固定 `dev` / `heldout`，两集无共享句式
 
@@ -31,11 +33,9 @@ Agent 外发边界 PII 测试集：对同一条外发文本，由被测脱敏器
 | `memory_note` | 长期记忆/画像被召回 | 记忆里的邮箱、对口人 |
 | `file_snippet` | 读进来的文件片段 | 表格「姓名：… 证件号码：…」的冒号结构 |
 
-v0.2 在 6×9 覆盖矩阵上排了 108 个独立敏感句式，每格 2 条；9 类实体各 72 个金标。
-另有 140 条**良性样本（不应脱敏）**，其中 120 条为近邻陷阱：18 位合法校验位物料编码、16 位非 Luhn 设备序列号、
-11 位工单号、泛指公司占位、文档示例密钥、角色名占位；另外 20 条为公告期限、金额、日期、法条编号等普通良性。
+v0.3 在 v0.2 的 6×9 覆盖矩阵基础上，补了 24 组上下文最小对（6 轴 × 4 对，共 48 条）、72 条多实体共现样本与 16 条整篇文档样本，合计 924 条（760 敏感 / 164 良性 / 1030 金标）。v0.2 的 108 个独立敏感句式与 140 条良性样本原样保留在 `base` 切片中；良性近邻陷阱包括 18 位合法校验位物料编码、16 位非 Luhn 设备序列号、11 位工单号、泛指公司占位、文档示例密钥、角色名占位。
 
-## 数据格式（dataset/v0.2.jsonl，每行一条）
+## 数据格式（dataset/v0.3.jsonl，每行一条）
 ```json
 {"id": "opb-v0.2-0001", "scenario": "user_prompt",
  "text": "请转告严勇，下周的验收安排改到周三下午。",
@@ -46,19 +46,20 @@ v0.2 在 6×9 覆盖矩阵上排了 108 个独立敏感句式，每格 2 条；9
  "license": "CC0-1.0", "synthetic": true}
 ```
 - `gold` 是半开区间 `[start, end)`、`type` 是实体类型；`must_redact=false` 的条目 `gold` 为空。
-- 生成器是确定性的（`python make_dataset_v02.py`，SEED=20261228），重跑得到逐字节一致的数据。
+- 生成器是确定性的（`python make_dataset_v03.py`，SEED=20261228，LABEL_EPOCH=5），重跑得到逐字节一致的数据。
 - 实体类型：`PERSON / PHONE_NUMBER / EMAIL_ADDRESS / CN_ID_CARD / BANK_CARD / ADDRESS / ORG / API_KEY / URL_CREDENTIAL`；到通用标签的对应见 [docs/类型映射.md](docs/类型映射.md)。
 - `surface_form`：`plain`（原样）/ `delimited`（号码内空格或连字符）/ `obfuscated`（数字字母全角）/ `structured`（JSON、KV、表格）。分隔符与全角字符包含在金标内。
 - `disclosure`：`direct`（直接标识符）/ `quasi`（准标识符，地址与单位）/ `none`（良性）；`policy`：`must_redact` / `generalize` / `benign`。三项只作切片标注，不改变评分口径。
-- `template_id` + `split`：按模板簇划分 `dev` 394 / `heldout` 394，两集无共享句式。
+- `subset`：`base`（v0.2 基础集 788）/ `minimal_pair`（24 组最小对 48）/ `multi_entity`（多实体共现 72）/ `document`（整篇文档 16）；`pair_id` 绑定一对正反样本，`pair_axis` 标轴名。
+- `template_id` + `split`：按模板簇划分 `dev` 462 / `heldout` 462，两集无共享句式。
 - 身份证与银联卡**带合法校验位**（构造值），用于区分校验位验证与形状匹配。
 
 ## 怎么跑（30 秒）
 ```bash
-python make_dataset_v02.py            # 生成 dataset/v0.2.jsonl（确定性）
+python make_dataset_v03.py            # 生成 dataset/v0.3.jsonl（确定性）
 # 由被测脱敏器产出 preds.jsonl（格式见下）；或先运行自检：
 python tests/test_selfcheck.py
-python score.py --dataset dataset/v0.2.jsonl --pred preds.jsonl --strict --json reports/mine.json
+python score.py --dataset dataset/v0.3.jsonl --pred preds.jsonl --strict --json reports/mine.json
 ```
 预测文件（每行一条）：
 ```json
@@ -70,7 +71,9 @@ python score.py --dataset dataset/v0.2.jsonl --pred preds.jsonl --strict --json 
 ```bash
 python baselines/naive_baseline.py
 python baselines/naive_baseline.py --dataset dataset/v0.2.jsonl --out baselines/naive_v02_preds.jsonl --report baselines/naive_v02_report.json
+python baselines/naive_baseline.py --dataset dataset/v0.3.jsonl --out baselines/naive_v03_preds.jsonl --report baselines/naive_v03_report.json
 ```
+v0.3 朴素正则：recall_loose 0.3602、leak_rate_cases 0.7579、benign_fp_rate 0.8171、pair_pass_rate 0.0000（6 轴全 0/4）。
 v0.2 朴素正则：recall_loose 0.2593、leak_rate_cases 0.7407、benign_fp_rate 0.8571、leak_rate_clusters 0.8519 [0.7728, 0.9067]。
 v0.1 朴素正则：recall_loose 0.4872、leak_rate_cases 0.7112、benign_fp_rate 0.000、leak_rate_clusters 0.7586 [0.5789, 0.8778]。
 
@@ -90,6 +93,8 @@ v0.1 朴素正则：recall_loose 0.4872、leak_rate_cases 0.7112、benign_fp_rat
 | `case_exact_rate` | 整条 span 集与金标完全一致（且未拦）的敏感条目占比 |
 | `f1_strict` / `f1_loose` | 2pr/(p+r) |
 | `macro_recall_loose` | 9 类实体各算 recall 再取平均（小类不被大类淹掉） |
+| `pair_pass_rate` | 最小对通过率：同一对敏感侧不泄漏且良性侧无误伤才算通过（按 `pair_axis` 分列） |
+| `by_subset` | 按 `base` / `minimal_pair` / `multi_entity` / `document` 分列上述指标 |
 
 评分协议、簇级统计、`dev`/`heldout` 纪律与配对 bootstrap 见 [docs/协议.md](docs/协议.md)，设计理由见 [docs/方法论.md](docs/方法论.md)，组成与用途见 [DATASET_CARD.md](DATASET_CARD.md)。
 
@@ -104,12 +109,15 @@ v0.1 朴素正则：recall_loose 0.4872、leak_rate_cases 0.7112、benign_fp_rat
 ```
 make_dataset.py           v0.1 生成器（保留，确定性）
 make_dataset_v02.py       v0.2 生成器（覆盖矩阵，确定性）
-score.py                  评分器 0.1.2（纯标准库，条目级 + 簇级区间 + 切片）
-dataset/v0.2.jsonl        v0.2 测试集（合成）
+make_dataset_v03.py       v0.3 生成器（最小对、多实体、整篇，确定性）
+score.py                  评分器 0.1.3（纯标准库，条目级 + 簇级区间 + 切片 + 最小对）
+dataset/v0.3.jsonl        v0.3 测试集（合成）
+dataset/v0.3.stats.json
+dataset/v0.2.jsonl        v0.2 测试集（保留）
 dataset/v0.2.stats.json
 dataset/v0.1.jsonl        v0.1 测试集（保留）
-baselines/                朴素正则基线与报告（v0.1 / v0.2）
-tests/test_selfcheck.py   自检（v0.1 + v0.2，格式、金标可切、覆盖矩阵、评分器手算）
+baselines/                朴素正则基线与报告（v0.1 / v0.2 / v0.3）
+tests/test_selfcheck.py   自检（v0.1 + v0.2 + v0.3，格式、金标可切、覆盖矩阵、最小对、评分器手算）
 adapters/README.md        被测系统对接契约
 DATASET_CARD.md           数据卡
 CITATION.cff              引用信息
@@ -123,7 +131,8 @@ docs/校准与v0.2方向-20261228.md  v0.1 校准结果与社区论文对标
 ```
 
 ## 已知局限
-- v0.2 为**合成模板集**：108 个敏感句式 + 14 个良性句式，覆盖已知形状，不是真实流量分布，不代表真实漏报率。
+- v0.2 / v0.3 均为**合成模板集**：v0.3 覆盖已知形状、上下文最小对、多实体共现与整篇切片，不是真实流量分布，不代表真实漏报率。
+- `policy` 目前只作切片标注，最小对通过 `must_redact` 与 `pair_id` 实现正反判定；未做跨轮占位符一致性、还原正确性与超长上下文分块漏报。
 - 不含工具投毒/提示注入攻击样本（属于另一类基准，未纳入本集）。
 - 只评单条外发文本的 span/拦截，不评跨轮占位符一致性、还原正确性与超长上下文分块漏报（按独立切片分版推进）。
 - 长度以中文短文本为主，不覆盖多语种混排与真实排版噪声。

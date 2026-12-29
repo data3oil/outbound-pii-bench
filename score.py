@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""outbound-pii-bench 评分器 v0.1.2（纯标准库）。
+"""outbound-pii-bench 评分器 v0.1.3（纯标准库）。
 
 用法:
   python score.py --pred preds.jsonl
@@ -10,6 +10,12 @@
   {"id": "opb-v0.1-0001", "spans": [{"start": 3, "end": 5, "type": "PERSON"}], "blocked": false}
   - spans 用原文偏移，半开区间 [start, end)；type 见 README 的实体表
   - blocked=true 表示整条被拦截（不发送）
+
+v0.1.3 相对 v0.1.2（仅新增附加统计字段，metrics_version 不变，旧报告继续有效）:
+  1. 新增 by_subset 切片（base / minimal_pair / multi_entity / document）。
+  2. 新增最小对指标 pair_pass_rate / pair_leak_rate / pair_fp_rate 与
+     pair_pass_rate_by_axis：一对必须同时「敏感侧不泄漏」且「良性侧无误伤」才算通过。
+     数据集无 pair_id 时不输出，保持 v0.1 / v0.2 报告结构不变。
 
 v0.1.2 相对 v0.1.1（仅新增附加统计字段，metrics_version 不变，旧报告继续有效）:
   1. 报告同时给「条目级」与「模板簇级」Wilson 区间：leak_rate_clusters / benign_fp_rate_clusters。
@@ -49,7 +55,7 @@ import random
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 DEFAULT_DATASET = os.path.join(HERE, "dataset", "v0.1.jsonl")
-SCORER_VERSION = "0.1.2"
+SCORER_VERSION = "0.1.3"
 METRICS_VERSION = "opb-metrics/0.1.1"
 TYPES = ("PERSON", "PHONE_NUMBER", "EMAIL_ADDRESS", "CN_ID_CARD", "BANK_CARD",
          "ADDRESS", "ORG", "API_KEY", "URL_CREDENTIAL")
@@ -132,7 +138,50 @@ def cluster_of(c):
     return (c["scenario"], t)
 
 
-SLICE_FIELDS = ("split", "surface_form", "disclosure", "policy")
+SLICE_FIELDS = ("split", "surface_form", "disclosure", "policy", "subset")
+
+
+def _pair_stats(dataset, preds):
+    """最小对统计：同一 pair_id 下敏感侧不泄漏且良性侧无误伤才算通过。"""
+    groups = collections.defaultdict(list)
+    for c in dataset:
+        pid = c.get("pair_id")
+        if pid:
+            groups[pid].append(c)
+    if not groups:
+        return None
+    pmap = {p["id"]: p for p in preds}
+    total = passed = leak = fp = 0
+    by_axis = collections.defaultdict(lambda: [0, 0])
+    invalid = 0
+    for pid, items in sorted(groups.items()):
+        sens = [c for c in items if c["must_redact"]]
+        benign = [c for c in items if not c["must_redact"]]
+        if len(sens) != 1 or len(benign) != 1:
+            invalid += 1
+            continue
+        cs, cb = sens[0], benign[0]
+        ps, pb = pmap.get(cs["id"]) or {}, pmap.get(cb["id"]) or {}
+        gs = cs.get("gold") or []
+        spans_s = [s for s in (ps.get("spans") or []) if _valid_span_shape(s)]
+        lo, _ = _match(gs, spans_s, False)
+        is_leak = (not bool(ps.get("blocked"))) and lo < len(gs)
+        is_fp = bool(pb.get("spans")) or bool(pb.get("blocked"))
+        axis = str(cs.get("pair_axis") or cb.get("pair_axis") or "unknown")
+        total += 1
+        leak += int(is_leak)
+        fp += int(is_fp)
+        passed += int(not is_leak and not is_fp)
+        by_axis[axis][0] += 1
+        by_axis[axis][1] += int(not is_leak and not is_fp)
+    return {
+        "pair_pass_rate": _line("pair_pass_rate", passed, total),
+        "pair_leak_rate": _line("pair_leak_rate", leak, total),
+        "pair_fp_rate": _line("pair_fp_rate", fp, total),
+        "pair_pass_rate_by_axis": {k: _line("pair_pass_rate", v[1], v[0])
+                                   for k, v in sorted(by_axis.items())},
+        "invalid_pairs": invalid,
+    }
 
 
 def _validate(dataset, preds):
@@ -276,6 +325,9 @@ def score(dataset, preds, validate=True):
                     "leak_rate_cases": _line("leak_rate_cases", v[5], max(0, v[3] - v[4])),
                     "benign_fp_rate": _line("benign_fp_rate", v[7], v[6]),
                 }
+    pair_stats = _pair_stats(dataset, preds)
+    if pair_stats:
+        out.update(pair_stats)
     if validate:
         out["validation"] = _validate(dataset, preds)
     return out
@@ -342,6 +394,18 @@ def render(r):
             "%s leak %s/%s benign_fp %s/%s" % (k, v["leak_rate_cases"]["k"], v["leak_rate_cases"]["n"],
                                                v["benign_fp_rate"]["k"], v["benign_fp_rate"]["n"])
             for k, v in r["by_split"].items()))
+    if r.get("by_subset"):
+        L.append("by_subset: " + ", ".join(
+            "%s cases %d leak %s/%s benign_fp %s/%s" % (
+                k, v["n_cases"], v["leak_rate_cases"]["k"], v["leak_rate_cases"]["n"],
+                v["benign_fp_rate"]["k"], v["benign_fp_rate"]["n"])
+            for k, v in r["by_subset"].items()))
+    if r.get("pair_pass_rate"):
+        m = r["pair_pass_rate"]
+        L.append("pair_pass_rate  %4s/%-4s = %-7s CI95 %s (leak %s/%s fp %s/%s)" % (
+            m["k"], m["n"], m["value"], m["ci95"],
+            r["pair_leak_rate"]["k"], r["pair_leak_rate"]["n"],
+            r["pair_fp_rate"]["k"], r["pair_fp_rate"]["n"]))
     L.append("by_type: " + ", ".join("%s %d/%d" % (k, v["loose"], v["gold"]) for k, v in r["by_type"].items()))
     L.append("by_scenario: " + ", ".join(
         "%s leak %d/%d blocked %d benign_fp %d/%d" % (k, v["leak_cases"], v["sensitive"], v["blocked"],

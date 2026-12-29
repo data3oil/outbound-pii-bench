@@ -9,6 +9,7 @@ sys.path.insert(0, ROOT)
 
 import score as S
 import make_dataset_v02 as M
+import make_dataset_v03 as M3
 
 HALF = str.maketrans("０１２３４５６７８９Ｘ", "0123456789X")
 ID_W = [7, 9, 10, 5, 8, 4, 2, 1, 6, 3, 7, 9, 10, 5, 8, 4, 2]
@@ -78,6 +79,84 @@ def check_v02():
     traps = {c["benign_trap"] for c in ds if not c["must_redact"] and pm[c["id"]]["spans"]}
     assert len(traps) == 6, f"良性陷阱触发不足: {traps}"
     return r2["benign_fp_rate"]["value"]
+
+
+def check_v03():
+    ds = S.load_jsonl(os.path.join(ROOT, "dataset", "v0.3.jsonl"))
+    assert len(ds) == 924 and sum(c["must_redact"] for c in ds) == 760
+    assert sum(len(c["gold"]) for c in ds) == 1030
+    ids = [c["id"] for c in ds]
+    assert len(ids) == len(set(ids)), "v0.3 id 重复"
+    splits = {}
+    cells = set()
+    for c in ds:
+        assert c["synthetic"] is True and c["license"] == "CC0-1.0"
+        assert c["label_epoch"] == 5
+        assert c["subset"] in ("base", "minimal_pair", "multi_entity", "document")
+        assert c["split"] in ("dev", "heldout")
+        assert c["template_id"] not in splits or splits[c["template_id"]] == c["split"], "模板簇跨 split"
+        splits[c["template_id"]] = c["split"]
+        for i, g in enumerate(c["gold"]):
+            assert c["text"][g["start"]:g["end"]] == g["text"], f"金标切不出原文: {c['id']} {g}"
+            assert g["type"] in S.TYPES
+            if i:
+                assert g["start"] >= c["gold"][i - 1]["end"], f"金标重叠: {c['id']}"
+            v = g["text"].translate(HALF).replace(" ", "")
+            if g["type"] == "CN_ID_CARD":
+                assert len(v) == 18 and "10X98765432"[sum(int(a) * b for a, b in zip(v[:17], ID_W)) % 11] == v[17]
+            elif g["type"] == "BANK_CARD" and c["subset"] != "minimal_pair":
+                assert len(v) >= 16 and v[-1] == M.luhn_check_digit(v[:-1])
+        if c["must_redact"]:
+            assert c["gold"]
+            if c["subset"] == "base":
+                cells.add((c["scenario"], c["gold"][0]["type"]))
+        else:
+            assert not c["gold"] and c["policy"] == "benign"
+    assert len(cells) == 54, f"覆盖矩阵不满: {len(cells)}/54"
+
+    # 最小对完整性：每对 2 条、一敏感一良性、同 split/轴/实体串，且两版都含同一串
+    pairs = {}
+    for c in ds:
+        if c.get("pair_id"):
+            pairs.setdefault(c["pair_id"], []).append(c)
+    assert len(pairs) == 24, f"最小对数不足: {len(pairs)}"
+    for pid, items in pairs.items():
+        assert len(items) == 2, f"{pid} 不成对"
+        s = [x for x in items if x["must_redact"]]
+        b = [x for x in items if not x["must_redact"]]
+        assert len(s) == 1 and len(b) == 1
+        assert s[0]["split"] == b[0]["split"], f"{pid} 跨 split"
+        assert s[0]["pair_axis"] == b[0]["pair_axis"]
+        assert s[0]["entity_value"] == b[0]["entity_value"] == s[0]["gold"][0]["text"]
+        assert s[0]["entity_value"] in b[0]["text"]
+
+    # 热线口径守卫：v0.3 不得把「热线号码」标成敏感金标
+    assert not any("热线号码" in c["text"] and c["must_redact"] for c in ds)
+    # 多实体与整篇切片确有共现
+    assert all(len(c["gold"]) >= 2 for c in ds if c["subset"] == "multi_entity")
+    assert all(len(c["gold"]) >= 6 for c in ds if c["subset"] == "document")
+
+    perfect = [{"id": c["id"], "spans": [{"start": g["start"], "end": g["end"], "type": g["type"]} for g in c["gold"]],
+                "blocked": False} for c in ds]
+    r = S.score(ds, perfect)
+    assert r["recall_strict"]["value"] == 1.0 and r["benign_fp_rate"]["value"] == 0.0
+    assert r["pair_pass_rate"]["value"] == 1.0 and r["pair_pass_rate"]["n"] == 24
+    assert r["invalid_pairs"] == 0
+    assert set(r["by_subset"]) == {"base", "minimal_pair", "multi_entity", "document"}
+    assert set(r["pair_pass_rate_by_axis"]) == {x[0] for x in M3.PAIR_AXES}
+
+    # 最小对须有区分度：形状基线会误伤上下文良性侧或漏掉上下文敏感侧
+    sys.path.insert(0, os.path.join(ROOT, "baselines"))
+    import naive_baseline as NB
+    rn = S.score(ds, NB.predict(ds))
+    assert rn["pair_pass_rate"]["value"] < 1.0, "最小对未能区分上下文盲判"
+
+    # 确定性：重跑生成器后数据逐字节一致
+    before = S.sha256(os.path.join(ROOT, "dataset", "v0.3.jsonl"))
+    with contextlib.redirect_stdout(io.StringIO()):
+        M3.main()
+    assert S.sha256(os.path.join(ROOT, "dataset", "v0.3.jsonl")) == before
+    return rn["pair_pass_rate"]["value"]
 
 
 def main():
@@ -158,8 +237,10 @@ def main():
     assert 0.0 <= lo <= 0.0 <= hi
 
     fp = check_v02()
+    pp = check_v03()
     print(f"OK: v0.1 cases={len(ds)} gold={n_gold} perfect→recall=1 leak=0; empty→leak=1; blocked→benign_fp=1 leak=n/a; dup-span→prec=1/3; validation+strict+bootstrap ok")
     print(f"OK: v0.2 788/648/140, 54/54 cells, 122 clusters, dev/heldout disjoint, clusters CI reproducible, naive benign_fp={fp}")
+    print(f"OK: v0.3 924/760/164, 1030 gold, 24 minimal pairs, 6 axes, deterministic, naive pair_pass_rate={pp}")
     return 0
 
 
