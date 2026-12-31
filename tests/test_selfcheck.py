@@ -10,6 +10,8 @@ sys.path.insert(0, ROOT)
 import score as S
 import make_dataset_v02 as M
 import make_dataset_v03 as M3
+import make_dataset_v04 as M4
+import check_dataset as CD
 
 HALF = str.maketrans("０１２３４５６７８９Ｘ", "0123456789X")
 ID_W = [7, 9, 10, 5, 8, 4, 2, 1, 6, 3, 7, 9, 10, 5, 8, 4, 2]
@@ -159,6 +161,72 @@ def check_v03():
     return rn["pair_pass_rate"]["value"]
 
 
+def check_v04():
+    path = os.path.join(ROOT, "dataset", "v0.4.jsonl")
+    # 校验器全项通过（结构 S01–S08 + 真实性 R01–R06）
+    rep = CD.run(path)
+    assert rep["ok"], [c["code"] for c in rep["checks"] if not c["ok"]]
+
+    ds = S.load_jsonl(path)
+    assert len(ds) == 924 and sum(c["must_redact"] for c in ds) == 760
+    assert sum(len(c["gold"]) for c in ds) == 1030
+    ids = [c["id"] for c in ds]
+    assert len(ids) == len(set(ids)) and all(i.startswith("opb-v0.4-") for i in ids), "v0.4 id 命名空间"
+    for ver in ("v0.1", "v0.2", "v0.3"):
+        old = {c["id"] for c in S.load_jsonl(os.path.join(ROOT, "dataset", ver + ".jsonl"))}
+        assert not (old & set(ids)), "v0.4 与 %s 撞 id" % ver
+
+    # 句式不跨 split、模板簇不跨 split
+    tid_split, sk_split = {}, {}
+    for c in ds:
+        assert tid_split.setdefault(c["template_id"], c["split"]) == c["split"], "模板簇跨 split"
+        t = c["text"]
+        for g in sorted(c["gold"], key=lambda x: -x["start"]):
+            t = t[:g["start"]] + "<X>" + t[g["end"]:]
+        assert sk_split.setdefault(t, c["split"]) == c["split"], "句式跨 split: " + t[:20]
+
+    # 最小对：24 对逐对校验
+    pairs = {}
+    for c in ds:
+        if c.get("pair_id"):
+            pairs.setdefault(c["pair_id"], []).append(c)
+    assert len(pairs) == 24
+    for pid, items in pairs.items():
+        assert len(items) == 2, pid
+        s = [x for x in items if x["must_redact"]]
+        b = [x for x in items if not x["must_redact"]]
+        assert len(s) == 1 and len(b) == 1, pid
+        assert s[0]["split"] == b[0]["split"]
+        assert s[0]["pair_axis"] == b[0]["pair_axis"]
+        assert s[0]["entity_value"] == b[0]["entity_value"] == s[0]["gold"][0]["text"]
+        assert s[0]["entity_value"] in b[0]["text"]
+
+    perfect = [{"id": c["id"], "spans": [{"start": g["start"], "end": g["end"], "type": g["type"]} for g in c["gold"]],
+                "blocked": False} for c in ds]
+    r = S.score(ds, perfect)
+    assert r["recall_strict"]["value"] == 1.0 and r["benign_fp_rate"]["value"] == 0.0
+    assert r["pair_pass_rate"]["value"] == 1.0 and r["pair_pass_rate"]["n"] == 24 and r["invalid_pairs"] == 0
+
+    # 校验器不能是橡皮图章：v0.3 的已知缺陷（撞 id、句式跨 split）必须仍被抓出
+    rep3 = CD.run(os.path.join(ROOT, "dataset", "v0.3.jsonl"))
+    assert not rep3["ok"]
+    assert "S02" in rep3["failed_structural"] and "S04" in rep3["failed_structural"]
+    assert "R03" in rep3["failed_realism"] and "R04" in rep3["failed_realism"]
+
+    # 最小对仍能区分上下文盲判
+    sys.path.insert(0, os.path.join(ROOT, "baselines"))
+    import naive_baseline as NB
+    rn = S.score(ds, NB.predict(ds))
+    assert rn["pair_pass_rate"]["value"] < 1.0
+
+    # 确定性
+    before = S.sha256(path)
+    with contextlib.redirect_stdout(io.StringIO()):
+        M4.main()
+    assert S.sha256(path) == before
+    return rn["recall_loose"]["value"], rn["pair_pass_rate"]["value"]
+
+
 def main():
     ds = S.load_jsonl(os.path.join(ROOT, "dataset", "v0.1.jsonl"))
     assert len(ds) > 100, "数据集太小"
@@ -238,9 +306,11 @@ def main():
 
     fp = check_v02()
     pp = check_v03()
+    rl4, pp4 = check_v04()
     print(f"OK: v0.1 cases={len(ds)} gold={n_gold} perfect→recall=1 leak=0; empty→leak=1; blocked→benign_fp=1 leak=n/a; dup-span→prec=1/3; validation+strict+bootstrap ok")
     print(f"OK: v0.2 788/648/140, 54/54 cells, 122 clusters, dev/heldout disjoint, clusters CI reproducible, naive benign_fp={fp}")
     print(f"OK: v0.3 924/760/164, 1030 gold, 24 minimal pairs, 6 axes, deterministic, naive pair_pass_rate={pp}")
+    print(f"OK: v0.4 924/760/164, 1030 gold, 校验器 S01–S08 + R01–R06 全过, 无跨版本撞 id, 句式不跨 split, naive recall_loose={rl4:.4f} pair_pass_rate={pp4}")
     return 0
 
 

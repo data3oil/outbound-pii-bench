@@ -3,8 +3,8 @@ message: "如引用本测试集，请引用此文件。"
 title: "Agent 外发边界 PII 测试集 (outbound-pii-bench)"
 abstract: "纯合成、确定性、span 级的 Agent 外发边界 PII 评测集：6 个外发点 × 9 类实体覆盖矩阵、良性近邻陷阱、dev/heldout 划分与条目级/模板簇级 Wilson 区间。"
 type: dataset
-version: 0.2
-date-released: 2026-12-28
+version: 0.4
+date-released: 2026-12-31
 license: CC0-1.0
 repository-code: "https://github.com/data3oil/outbound-pii-bench"
 url: "https://github.com/data3oil/outbound-pii-bench"

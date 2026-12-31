@@ -14,20 +14,25 @@ jobs:
           python-version: "3.12"
       - name: 许可文件完整（C1）
         run: test -s LICENSE && grep -q "Apache License" LICENSE
-      - name: 生成三份数据集（确定性，固定 SEED）
+      - name: 生成四份数据集（确定性，固定 SEED）
         run: |
           python make_dataset.py
           python make_dataset_v02.py
           python make_dataset_v03.py
+          python make_dataset_v04.py
       - name: 数据集必须与仓库内提交逐字节一致（防误改生成器或手改数据）
         run: git diff --exit-code -- dataset/
-      - name: 自检（v0.1 + v0.2 + v0.3 格式 / 金标可切 / 覆盖矩阵 / 最小对 / 评分器手算）
+      - name: 数据校验器（v0.4 严格；v0.3 只报历史已知缺陷，不判失败）
+        run: |
+          python check_dataset.py --dataset dataset/v0.4.jsonl --quiet
+          python check_dataset.py --dataset dataset/v0.3.jsonl --allow-legacy --quiet
+      - name: 自检（v0.1 + v0.2 + v0.3 + v0.4 格式 / 金标可切 / 覆盖矩阵 / 最小对 / 评分器手算）
         run: python tests/test_selfcheck.py
       - name: 用完美预测跑一遍评分器
         run: |
           python - <<'PY'
           import json, score
-          for ver in ("v0.1", "v0.2", "v0.3"):
+          for ver in ("v0.1", "v0.2", "v0.3", "v0.4"):
               ds = score.load_jsonl(f"dataset/{ver}.jsonl")
               with open("perfect.jsonl", "w", encoding="utf-8") as w:
                   for c in ds:
@@ -37,15 +42,16 @@ jobs:
               assert r["dataset_sha256"] and r["pred_sha256"]
               print("score ok", ver, r["n_cases"])
           PY
-      - name: 朴素正则基线（v0.1 / v0.2 / v0.3 对照，须可复跑且带指纹）
+      - name: 朴素正则基线（v0.1 / v0.2 / v0.3 / v0.4 对照，须可复跑且带指纹）
         run: |
           python baselines/naive_baseline.py
           python baselines/naive_baseline.py --dataset dataset/v0.2.jsonl --out baselines/naive_v02_preds.jsonl --report baselines/naive_v02_report.json
           python baselines/naive_baseline.py --dataset dataset/v0.3.jsonl --out baselines/naive_v03_preds.jsonl --report baselines/naive_v03_report.json
+          python baselines/naive_baseline.py --dataset dataset/v0.4.jsonl --out baselines/naive_v04_preds.jsonl --report baselines/naive_v04_report.json
           git diff --exit-code -- baselines/
           python - <<'PY'
           import json, score
-          for p in ("baselines/naive_report.json", "baselines/naive_v02_report.json", "baselines/naive_v03_report.json"):
+          for p in ("baselines/naive_report.json", "baselines/naive_v02_report.json", "baselines/naive_v03_report.json", "baselines/naive_v04_report.json"):
               r = json.load(open(p, encoding="utf-8"))
               assert r["dataset_sha256"] and r["pred_sha256"], p
               assert r["metrics_version"] == score.METRICS_VERSION and r["scorer_version"] == score.SCORER_VERSION, p

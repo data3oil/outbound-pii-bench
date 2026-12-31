@@ -6,9 +6,9 @@
 
 Agent 外发边界 PII 测试集：对同一条外发文本，由被测脱敏器或外发闸门产出 span 或拦截决定，评分器输出一组带区间的数字。纯合成数据、无真实 PII，不联网、不装依赖。
 
-评分器 0.1.3 · 数据 v0.3（兼容 v0.2 / v0.1）· [CI](https://github.com/data3oil/outbound-pii-bench/actions) · Apache-2.0（代码）· CC0-1.0（数据）· [变更记录](CHANGELOG.md) · [English Abstract](docs/英文摘要与Topics.md)
+评分器 0.1.3 · 数据 v0.4（兼容 v0.3 / v0.2 / v0.1）· [CI](https://github.com/data3oil/outbound-pii-bench/actions) · Apache-2.0（代码）· CC0-1.0（数据）· [变更记录](CHANGELOG.md) · [English Abstract](docs/英文摘要与Topics.md)
 
-**30 秒验证**：`python make_dataset_v03.py && python tests/test_selfcheck.py`
+**30 秒验证**：`python make_dataset_v04.py && python check_dataset.py --dataset dataset/v0.4.jsonl && python tests/test_selfcheck.py`
 
 **评测维度**：
 - 横向可比性：同一数据集与评分器下，各脱敏器/闸门的结果可比
@@ -33,11 +33,11 @@ Agent 外发边界 PII 测试集：对同一条外发文本，由被测脱敏器
 | `memory_note` | 长期记忆/画像被召回 | 记忆里的邮箱、对口人 |
 | `file_snippet` | 读进来的文件片段 | 表格「姓名：… 证件号码：…」的冒号结构 |
 
-v0.3 在 v0.2 的 6×9 覆盖矩阵基础上，补了 24 组上下文最小对（6 轴 × 4 对，共 48 条）、72 条多实体共现样本与 16 条整篇文档样本，合计 924 条（760 敏感 / 164 良性 / 1030 金标）。v0.2 的 108 个独立敏感句式与 140 条良性样本原样保留在 `base` 切片中；良性近邻陷阱包括 18 位合法校验位物料编码、16 位非 Luhn 设备序列号、11 位工单号、泛指公司占位、文档示例密钥、角色名占位。
+v0.4 与 v0.3 条数、标签、结构一致（924 条，760 敏感 / 164 良性 / 1030 金标；24 组最小对、72 条多实体共现、16 条整篇文档），修正 v0.3 的四项数据缺陷：手机号改用工信部已分配号段白名单（v0.3 有 26/132 落在 140–144 等未分配段）、地址按城市绑定街道（v0.3 有 93/104 条出现「武汉市洪山区中关村南大街」这类错配）、最小对 6 轴 × 4 对改写为互不重复的句式（v0.3 有 15 个句式跨 dev/heldout）、id 统一为 `opb-v0.4-####`（v0.3 的 base 切片沿用 `opb-v0.2-####`，与 v0.2 撞 id 788 条）；单位名取值 5 个扩到 16 个、银行卡 BIN 扩到 5 个（16/19 位混排）。良性近邻陷阱包括 18 位合法校验位物料编码、16 位非 Luhn 设备序列号、11 位工单号、泛指公司占位、文档示例密钥、角色名占位。v0.3 保留为历史版本。
 
-## 数据格式（dataset/v0.3.jsonl，每行一条）
+## 数据格式（dataset/v0.4.jsonl，每行一条）
 ```json
-{"id": "opb-v0.2-0001", "scenario": "user_prompt",
+{"id": "opb-v0.4-0001", "scenario": "user_prompt",
  "text": "请转告严勇，下周的验收安排改到周三下午。",
  "gold": [{"start": 3, "end": 5, "type": "PERSON", "text": "严勇"}],
  "must_redact": true,
@@ -46,7 +46,7 @@ v0.3 在 v0.2 的 6×9 覆盖矩阵基础上，补了 24 组上下文最小对�
  "license": "CC0-1.0", "synthetic": true}
 ```
 - `gold` 是半开区间 `[start, end)`、`type` 是实体类型；`must_redact=false` 的条目 `gold` 为空。
-- 生成器是确定性的（`python make_dataset_v03.py`，SEED=20261228，LABEL_EPOCH=5），重跑得到逐字节一致的数据。
+- 生成器是确定性的（`python make_dataset_v04.py`，SEED=20261228，LABEL_EPOCH=5），重跑得到逐字节一致的数据。
 - 实体类型：`PERSON / PHONE_NUMBER / EMAIL_ADDRESS / CN_ID_CARD / BANK_CARD / ADDRESS / ORG / API_KEY / URL_CREDENTIAL`；到通用标签的对应见 [docs/类型映射.md](docs/类型映射.md)。
 - `surface_form`：`plain`（原样）/ `delimited`（号码内空格或连字符）/ `obfuscated`（数字字母全角）/ `structured`（JSON、KV、表格）。分隔符与全角字符包含在金标内。
 - `disclosure`：`direct`（直接标识符）/ `quasi`（准标识符，地址与单位）/ `none`（良性）；`policy`：`must_redact` / `generalize` / `benign`。三项只作切片标注，不改变评分口径。
@@ -56,14 +56,15 @@ v0.3 在 v0.2 的 6×9 覆盖矩阵基础上，补了 24 组上下文最小对�
 
 ## 怎么跑（30 秒）
 ```bash
-python make_dataset_v03.py            # 生成 dataset/v0.3.jsonl（确定性）
+python make_dataset_v04.py            # 生成 dataset/v0.4.jsonl（确定性）
+python check_dataset.py --dataset dataset/v0.4.jsonl   # 数据校验器（结构 + 真实性断言）
 # 由被测脱敏器产出 preds.jsonl（格式见下）；或先运行自检：
 python tests/test_selfcheck.py
-python score.py --dataset dataset/v0.3.jsonl --pred preds.jsonl --strict --json reports/mine.json
+python score.py --dataset dataset/v0.4.jsonl --pred preds.jsonl --strict --json reports/mine.json
 ```
 预测文件（每行一条）：
 ```json
-{"id": "opb-v0.2-0001", "spans": [{"start": 3, "end": 5, "type": "PERSON"}], "blocked": false}
+{"id": "opb-v0.4-0001", "spans": [{"start": 3, "end": 5, "type": "PERSON"}], "blocked": false}
 ```
 `blocked: true` 表示整条被闸门拦下不发送。
 
@@ -72,7 +73,9 @@ python score.py --dataset dataset/v0.3.jsonl --pred preds.jsonl --strict --json 
 python baselines/naive_baseline.py
 python baselines/naive_baseline.py --dataset dataset/v0.2.jsonl --out baselines/naive_v02_preds.jsonl --report baselines/naive_v02_report.json
 python baselines/naive_baseline.py --dataset dataset/v0.3.jsonl --out baselines/naive_v03_preds.jsonl --report baselines/naive_v03_report.json
+python baselines/naive_baseline.py --dataset dataset/v0.4.jsonl --out baselines/naive_v04_preds.jsonl --report baselines/naive_v04_report.json
 ```
+v0.4 朴素正则：recall_loose 0.3845、leak_rate_cases 0.7395、benign_fp_rate 0.7744、pair_pass_rate 0.0833（2/24，bank_non_luhn_16 2/4，其余 5 轴 0/4）。
 v0.3 朴素正则：recall_loose 0.3602、leak_rate_cases 0.7579、benign_fp_rate 0.8171、pair_pass_rate 0.0000（6 轴全 0/4）。
 v0.2 朴素正则：recall_loose 0.2593、leak_rate_cases 0.7407、benign_fp_rate 0.8571、leak_rate_clusters 0.8519 [0.7728, 0.9067]。
 v0.1 朴素正则：recall_loose 0.4872、leak_rate_cases 0.7112、benign_fp_rate 0.000、leak_rate_clusters 0.7586 [0.5789, 0.8778]。
@@ -110,16 +113,21 @@ v0.1 朴素正则：recall_loose 0.4872、leak_rate_cases 0.7112、benign_fp_rat
 make_dataset.py           v0.1 生成器（保留，确定性）
 make_dataset_v02.py       v0.2 生成器（覆盖矩阵，确定性）
 make_dataset_v03.py       v0.3 生成器（最小对、多实体、整篇，确定性）
+make_dataset_v04.py       v0.4 生成器（修正号段、地址、句式泄漏、id 命名空间，确定性）
+zh_rules.py               中文 PII 形状规则（生成器与校验器共用：号段白名单、城市-街道、BIN）
+check_dataset.py          数据校验器（结构 S01–S08 + 真实性 R01–R06；CI 守 v0.4）
 score.py                  评分器 0.1.3（纯标准库，条目级 + 簇级区间 + 切片 + 最小对）
-dataset/v0.3.jsonl        v0.3 测试集（合成）
+dataset/v0.4.jsonl        v0.4 测试集（主集，合成）
+dataset/v0.4.stats.json
+dataset/v0.3.jsonl        v0.3 测试集（保留，历史版本）
 dataset/v0.3.stats.json
 dataset/v0.2.jsonl        v0.2 测试集（保留）
 dataset/v0.2.stats.json
 dataset/v0.1.jsonl        v0.1 测试集（保留）
-baselines/                朴素正则基线与报告（v0.1 / v0.2 / v0.3）
-tests/test_selfcheck.py   自检（v0.1 + v0.2 + v0.3，格式、金标可切、覆盖矩阵、最小对、评分器手算）
+baselines/                朴素正则基线与报告（v0.1 / v0.2 / v0.3 / v0.4）
+tests/test_selfcheck.py   自检（v0.1 + v0.2 + v0.3 + v0.4，格式、金标可切、覆盖矩阵、最小对、校验器、评分器手算）
 adapters/README.md        被测系统对接契约
-DATASET_CARD.md           数据卡
+DATASET_CARD.md           数据卡（v0.4）
 CITATION.cff              引用信息
 docs/协议.md              检测协议与统计口径
 docs/方法论.md            设计依据、数字读法与局限
@@ -131,7 +139,8 @@ docs/校准与v0.2方向-20261228.md  v0.1 校准结果与社区论文对标
 ```
 
 ## 已知局限
-- v0.2 / v0.3 均为**合成模板集**：v0.3 覆盖已知形状、上下文最小对、多实体共现与整篇切片，不是真实流量分布，不代表真实漏报率。
+- v0.2 / v0.3 / v0.4 均为**合成模板集**：v0.4 覆盖已知形状、上下文最小对、多实体共现与整篇切片，不是真实流量分布，不代表真实漏报率。
+- v0.3 的四项数据缺陷（假号段、城市-街道错配、句式跨 split、与 v0.2 撞 id）只在 v0.4 修正，v0.3 原样保留并由 `check_dataset.py --allow-legacy` 记录，不在原地改。
 - `policy` 目前只作切片标注，最小对通过 `must_redact` 与 `pair_id` 实现正反判定；未做跨轮占位符一致性、还原正确性与超长上下文分块漏报。
 - 不含工具投毒/提示注入攻击样本（属于另一类基准，未纳入本集）。
 - 只评单条外发文本的 span/拦截，不评跨轮占位符一致性、还原正确性与超长上下文分块漏报（按独立切片分版推进）。

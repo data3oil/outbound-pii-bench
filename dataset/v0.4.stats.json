@@ -1,0 +1,99 @@
+{
+ "version": "v0.4",
+ "seed": 20261228,
+ "label_epoch": 5,
+ "n": 924,
+ "sensitive": 760,
+ "benign": 164,
+ "gold_spans": 1030,
+ "clusters": 186,
+ "subsets": {
+  "base": 788,
+  "document": 16,
+  "minimal_pair": 48,
+  "multi_entity": 72
+ },
+ "pairs": {
+  "P-phone_hotline-01": 2,
+  "P-phone_hotline-02": 2,
+  "P-phone_hotline-03": 2,
+  "P-phone_hotline-04": 2,
+  "P-bank_non_luhn_25-01": 2,
+  "P-bank_non_luhn_25-02": 2,
+  "P-bank_non_luhn_25-03": 2,
+  "P-bank_non_luhn_25-04": 2,
+  "P-bank_non_luhn_16-01": 2,
+  "P-bank_non_luhn_16-02": 2,
+  "P-bank_non_luhn_16-03": 2,
+  "P-bank_non_luhn_16-04": 2,
+  "P-person_surname_brand-01": 2,
+  "P-person_surname_brand-02": 2,
+  "P-person_surname_brand-03": 2,
+  "P-person_surname_brand-04": 2,
+  "P-org_placeholder-01": 2,
+  "P-org_placeholder-02": 2,
+  "P-org_placeholder-03": 2,
+  "P-org_placeholder-04": 2,
+  "P-api_key_example-01": 2,
+  "P-api_key_example-02": 2,
+  "P-api_key_example-03": 2,
+  "P-api_key_example-04": 2
+ },
+ "pair_axes": {
+  "api_key_example": 4,
+  "bank_non_luhn_16": 4,
+  "bank_non_luhn_25": 4,
+  "org_placeholder": 4,
+  "person_surname_brand": 4,
+  "phone_hotline": 4
+ },
+ "by_split": {
+  "dev": 462,
+  "heldout": 462
+ },
+ "by_scenario": {
+  "file_snippet": 182,
+  "memory_note": 140,
+  "system_prompt": 144,
+  "tool_args": 130,
+  "tool_result": 154,
+  "user_prompt": 174
+ },
+ "by_type": {
+  "ADDRESS": 104,
+  "API_KEY": 102,
+  "BANK_CARD": 108,
+  "CN_ID_CARD": 98,
+  "EMAIL_ADDRESS": 106,
+  "ORG": 124,
+  "PERSON": 170,
+  "PHONE_NUMBER": 132,
+  "URL_CREDENTIAL": 86
+ },
+ "by_surface_form": {
+  "delimited": 108,
+  "obfuscated": 180,
+  "plain": 428,
+  "structured": 208
+ },
+ "by_disclosure": {
+  "direct": 612,
+  "none": 164,
+  "quasi": 148
+ },
+ "by_policy": {
+  "benign": 164,
+  "generalize": 148,
+  "must_redact": 612
+ },
+ "by_benign_trap": {
+  "false_api_example": 20,
+  "false_bank_16": 20,
+  "false_id_18": 20,
+  "false_org_public": 20,
+  "false_person_role": 20,
+  "false_phone_11": 20,
+  "ordinary": 20
+ },
+ "coverage_cells": 54
+}
