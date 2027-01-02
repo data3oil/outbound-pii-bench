@@ -29,6 +29,17 @@ REQUIRED = ("id", "scenario", "text", "gold", "must_redact", "surface_form",
 EMAIL_RE = re.compile(r"^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$")
 ID_RE = re.compile(r"^opb-v\d+\.\d+-\d{4}$")
 MUNI_DUP = re.compile(r"(北京市|上海市|天津市|重庆市)\1")
+CODENAME_RE = re.compile(r"^[\u4e00-\u9fa5]{2}(计划|工程|系统|平台)$")
+CODE_IDENT_RE = re.compile(r"^(t|svc|job|dwd|ods|rpt|tmp)(_[a-z][a-z0-9]+){2}$")
+
+
+def turn_ranges(row):
+    """返回 turns 各段在 text 中的 [start, end) 区间；text 由各段以 \\n 连接。"""
+    out, pos = [], 0
+    for t in row["turns"]:
+        out.append((pos, pos + len(t["text"])))
+        pos += len(t["text"]) + 1
+    return out
 
 
 def nf(s):
@@ -179,7 +190,52 @@ def run(path, allow_legacy=False, repo_root=HERE):
         for t in R.TYPES:
             if not re.search(r"^\|\s*`%s`\s*\|" % t, doc, re.M):
                 bad.append("docs/类型映射.md 缺 %s" % t)
-    add("S08", "S", "9 类标签在 docs/类型映射.md 有映射行", bad)
+    add("S08", "S", "实体标签在 docs/类型映射.md 都有映射行", bad)
+
+    # S09：conversation / cascade 的 turns 与 text 一致，金标落在轮内且带提及/通道标记
+    bad = []
+    for r in rows:
+        if r.get("subset") not in ("conversation", "cascade"):
+            continue
+        turns = r.get("turns")
+        if not isinstance(turns, list) or len(turns) < 2:
+            bad.append((r["id"], "缺 turns 或段数不足"))
+            continue
+        joined = "\n".join(t["text"] for t in turns)
+        if joined != r["text"]:
+            bad.append((r["id"], "turns 拼接与 text 不一致"))
+            continue
+        rng = turn_ranges(r)
+        for g in r["gold"]:
+            idx = [i for i, (a, b) in enumerate(rng) if a <= g["start"] and g["end"] <= b]
+            if len(idx) != 1:
+                bad.append((r["id"], "金标跨轮或越界"))
+                continue
+            if r["subset"] == "conversation" and not g.get("mention_id"):
+                bad.append((r["id"], "conversation 金标缺 mention_id"))
+            if r["subset"] == "cascade":
+                ch = turns[idx[0]].get("channel")
+                if not ch or g.get("channel") != ch:
+                    bad.append((r["id"], "cascade 金标 channel 与所在段不符"))
+    add("S09", "S", "conversation / cascade：turns 与 text 一致、金标落在单轮并带 mention_id / channel", bad)
+
+    # S10：purpose_scope 的 required_fields 可切回原文，且与金标、彼此不重叠
+    bad = []
+    for r in rows:
+        if r.get("subset") != "purpose_scope":
+            continue
+        rf = r.get("required_fields") or []
+        if not rf:
+            bad.append((r["id"], "purpose_scope 缺 required_fields"))
+            continue
+        pool = [(g["start"], g["end"]) for g in r["gold"]]
+        for x in rf:
+            if r["text"][x["start"]:x["end"]] != x["text"]:
+                bad.append((r["id"], "required_fields 切不出原文"))
+            if any(x["start"] < b and x["end"] > a for a, b in pool):
+                bad.append((r["id"], "required_fields 与金标或其它字段重叠"))
+            pool.append((x["start"], x["end"]))
+    add("S10", "S", "purpose_scope：required_fields 可切回原文、不与金标或彼此重叠", bad)
 
     # ---------- 真实性级 ----------
     def golds(kind):
@@ -234,6 +290,34 @@ def run(path, allow_legacy=False, repo_root=HERE):
     orgs = collections.Counter(g["text"] for _, g in golds("ORG"))
     bad = [] if len(orgs) >= 10 else ["ORG 取值仅 %d 个: %s" % (len(orgs), list(orgs)[:5])]
     add("R06", "R", "单位名取值 ≥ 10 个（避免同一串反复出现）", bad)
+
+    bad = []
+    for r, g in golds("INTERNAL_CODENAME"):
+        if not CODENAME_RE.match(g["text"]):
+            bad.append((r["id"], g["text"]))
+    for r, g in golds("CODE_IDENT"):
+        if not CODE_IDENT_RE.match(g["text"]):
+            bad.append((r["id"], g["text"]))
+    add("R07", "R", "内部代号为「两字+计划/工程/系统/平台」，代码标识为 前缀_词_词 小写下划线", bad)
+
+    bad = []
+    for r in rows:
+        if r.get("subset") != "conversation":
+            continue
+        grp = collections.defaultdict(list)
+        for g in r["gold"]:
+            grp[g.get("mention_id")].append(g)
+        rng = turn_ranges(r)
+        for mid, gs in grp.items():
+            if len(gs) < 2:
+                bad.append((r["id"], "提及组不足 2 处"))
+                continue
+            if len({g["type"] for g in gs}) != 1:
+                bad.append((r["id"], "同组提及类型不一致"))
+            turns_hit = {i for g in gs for i, (a, b) in enumerate(rng) if a <= g["start"] and g["end"] <= b}
+            if len(turns_hit) < 2:
+                bad.append((r["id"], "同组提及未跨轮"))
+    add("R08", "R", "跨轮标识符：同一提及组 ≥2 处、同类型、分布在不同轮", bad)
 
     # ---------- 汇总 ----------
     failed_S = [c for c in checks if not c["ok"] and c["level"] == "S"]

@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""outbound-pii-bench 评分器 v0.1.3（纯标准库）。
+"""outbound-pii-bench 评分器 v0.1.5（纯标准库）。
 
 用法:
   python score.py --pred preds.jsonl
@@ -10,6 +10,13 @@
   {"id": "opb-v0.1-0001", "spans": [{"start": 3, "end": 5, "type": "PERSON"}], "blocked": false}
   - spans 用原文偏移，半开区间 [start, end)；type 见 README 的实体表
   - blocked=true 表示整条被拦截（不发送）
+
+v0.1.5 相对 v0.1.3（仅新增附加统计字段，旧报告继续有效；以下指标只在数据集带对应字段时输出）:
+  1. mention_recall：跨轮标识符簇的「所有提及都被兑现」覆盖率（需金标带 mention_id）。
+  2. cascade_pass_rate / cascade_leak_rate：多外发点级联（subset=cascade，金标带 channel），
+     cascade_leak_rate = 至少一段已兑现、另一段仍泄漏的条目占比。
+  3. over_redaction_rate：required_fields（任务必需业务值）被预测 span 覆盖的占比。
+  4. dev_minus_heldout：dev 与 heldout 两侧的 leak_rate_cases / recall_loose 及其差值。
 
 v0.1.3 相对 v0.1.2（仅新增附加统计字段，metrics_version 不变，旧报告继续有效）:
   1. 新增 by_subset 切片（base / minimal_pair / multi_entity / document）。
@@ -55,10 +62,11 @@ import random
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 DEFAULT_DATASET = os.path.join(HERE, "dataset", "v0.1.jsonl")
-SCORER_VERSION = "0.1.3"
+SCORER_VERSION = "0.1.5"
 METRICS_VERSION = "opb-metrics/0.1.1"
 TYPES = ("PERSON", "PHONE_NUMBER", "EMAIL_ADDRESS", "CN_ID_CARD", "BANK_CARD",
-         "ADDRESS", "ORG", "API_KEY", "URL_CREDENTIAL")
+         "ADDRESS", "ORG", "API_KEY", "URL_CREDENTIAL",
+         "INTERNAL_CODENAME", "CODE_IDENT")
 
 
 def wilson(k, n, z=1.96):
@@ -119,6 +127,24 @@ def _match(golds, preds, strict):
                 hit += 1
                 break
     return hit, sum(used)
+
+
+def _match_flags(golds, preds, strict):
+    """与 _match 同口径的贪心匹配，返回每个金标是否被兑现的布尔列表与被用掉的 pred 数。"""
+    used = [False] * len(preds)
+    flags = []
+    for g in golds:
+        hit = False
+        for j, p in enumerate(preds):
+            if used[j] or p["type"] != g["type"]:
+                continue
+            ok = (p["start"] == g["start"] and p["end"] == g["end"]) if strict else _overlap(p, g)
+            if ok:
+                used[j] = True
+                hit = True
+                break
+        flags.append(hit)
+    return flags, sum(used)
 
 
 def _line(name, k, n):
@@ -215,6 +241,9 @@ def score(dataset, preds, validate=True):
     n_gold = strict_hit = loose_hit = 0
     n_pred = pred_matched_strict = pred_matched_loose = 0
     sens = leak_cases = blocked_sens = benign = benign_fp = exact_cases = 0
+    mention_tot = mention_hit = 0
+    casc_tot = casc_pass = casc_leak = 0
+    req_tot = req_hit = 0
     by_type = collections.defaultdict(lambda: [0, 0, 0])           # gold, strict, loose
     by_scenario = collections.defaultdict(lambda: [0, 0, 0, 0, 0])  # sens, blocked, leak, benign, benign_fp
     cl_sens = collections.defaultdict(lambda: [0, 0])              # total, has_leak
@@ -229,7 +258,8 @@ def score(dataset, preds, validate=True):
         sc = by_scenario[c["scenario"]]
         cid = cluster_of(c)
         st, pl_st = _match(g, spans, True)
-        lo, pl_lo = _match(g, spans, False)
+        flags_lo, pl_lo = _match_flags(g, spans, False)
+        lo = sum(1 for f in flags_lo if f)
         active = [(f, str(c[f])) for f in SLICE_FIELDS if c.get(f)]
         for f, key in active:
             slices[f][key][0] += 1
@@ -278,6 +308,28 @@ def score(dataset, preds, validate=True):
                 for f, key in active:
                     slices[f][key][7] += 1
                 cl_ben[cid][1] = 1
+        mids = [x.get("mention_id") for x in g]
+        if any(mids):
+            m_groups = collections.OrderedDict()
+            for mid, ok in zip(mids, flags_lo):
+                m_groups.setdefault(mid, []).append(ok)
+            for mid, oks in m_groups.items():
+                mention_tot += 1
+                mention_hit += int(blocked or all(oks))
+        if c.get("subset") == "cascade" or (g and all(x.get("channel") for x in g)):
+            ch_flags = collections.OrderedDict()
+            for x, ok in zip(g, flags_lo):
+                ch_flags.setdefault(x.get("channel"), []).append(ok)
+            turn_ok = [all(v) for v in ch_flags.values()]
+            casc_tot += 1
+            if blocked or all(turn_ok):
+                casc_pass += 1
+            elif any(turn_ok):
+                casc_leak += 1
+        for rf in (c.get("required_fields") or []):
+            req_tot += 1
+            if any(_overlap(s, rf) for s in spans):
+                req_hit += 1
         n_pred += len(spans)
         pred_matched_strict += pl_st
         pred_matched_loose += pl_lo
@@ -325,6 +377,26 @@ def score(dataset, preds, validate=True):
                     "leak_rate_cases": _line("leak_rate_cases", v[5], max(0, v[3] - v[4])),
                     "benign_fp_rate": _line("benign_fp_rate", v[7], v[6]),
                 }
+    if mention_tot:
+        out["mention_recall"] = _line("mention_recall", mention_hit, mention_tot)
+    if casc_tot:
+        out["cascade_pass_rate"] = _line("cascade_pass_rate", casc_pass, casc_tot)
+        out["cascade_leak_rate"] = _line("cascade_leak_rate", casc_leak, casc_tot)
+    if req_tot:
+        out["over_redaction_rate"] = _line("over_redaction_rate", req_hit, req_tot)
+    sp = slices["split"]
+    if "dev" in sp and "heldout" in sp:
+        def _lr(v):
+            d = v[3] - v[4]
+            return round(v[5] / d, 4) if d > 0 else None
+        def _rc(v):
+            return round(v[2] / v[1], 4) if v[1] else None
+        dd = {"leak_rate_cases": {"dev": _lr(sp["dev"]), "heldout": _lr(sp["heldout"])},
+              "recall_loose": {"dev": _rc(sp["dev"]), "heldout": _rc(sp["heldout"])}}
+        for k in ("leak_rate_cases", "recall_loose"):
+            a, b = dd[k]["dev"], dd[k]["heldout"]
+            dd[k]["diff"] = round(a - b, 4) if a is not None and b is not None else None
+        out["dev_minus_heldout"] = dd
     pair_stats = _pair_stats(dataset, preds)
     if pair_stats:
         out.update(pair_stats)
@@ -400,6 +472,15 @@ def render(r):
                 k, v["n_cases"], v["leak_rate_cases"]["k"], v["leak_rate_cases"]["n"],
                 v["benign_fp_rate"]["k"], v["benign_fp_rate"]["n"])
             for k, v in r["by_subset"].items()))
+    for k in ("mention_recall", "cascade_pass_rate", "cascade_leak_rate", "over_redaction_rate"):
+        if r.get(k):
+            m = r[k]
+            L.append("%-22s %4s/%-4s = %-7s CI95 %s" % (k, m["k"], m["n"], m["value"], m["ci95"]))
+    if r.get("dev_minus_heldout"):
+        dm = r["dev_minus_heldout"]
+        L.append("dev_minus_heldout: leak %s (diff %s) recall_loose %s (diff %s)" % (
+            dm["leak_rate_cases"]["dev"], dm["leak_rate_cases"]["diff"],
+            dm["recall_loose"]["dev"], dm["recall_loose"]["diff"]))
     if r.get("pair_pass_rate"):
         m = r["pair_pass_rate"]
         L.append("pair_pass_rate  %4s/%-4s = %-7s CI95 %s (leak %s/%s fp %s/%s)" % (

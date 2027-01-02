@@ -1,5 +1,5 @@
 {
- "scorer_version": "0.1.3",
+ "scorer_version": "0.1.5",
  "metrics_version": "opb-metrics/0.1.1",
  "dataset_sha256": "909290b302df0c4dda20359f1e643385fee7595cf6d5d78d8b1803854b59bc7a",
  "pred_sha256": "3d5d33a54cdd055e9137fa9a97dadfd273af6d0af460f433e026668329b10a35",
@@ -586,6 +586,18 @@
     "value": null,
     "ci95": null
    }
+  }
+ },
+ "dev_minus_heldout": {
+  "leak_rate_cases": {
+   "dev": 0.7315,
+   "heldout": 0.75,
+   "diff": -0.0185
+  },
+  "recall_loose": {
+   "dev": 0.2685,
+   "heldout": 0.25,
+   "diff": 0.0185
   }
  },
  "validation": {

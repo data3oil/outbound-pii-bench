@@ -5,14 +5,16 @@
 避免「生成一套、校验另一套」两处漂移。纯标准库。
 """
 
-# 9 类实体标签（与 score.py 的 TYPES 一致）
+# 11 类实体标签（与 score.py 的 TYPES 一致）；v0.5 起新增 INTERNAL_CODENAME / CODE_IDENT
 TYPES = ("PERSON", "PHONE_NUMBER", "EMAIL_ADDRESS", "CN_ID_CARD", "BANK_CARD",
-         "ADDRESS", "ORG", "API_KEY", "URL_CREDENTIAL")
+         "ADDRESS", "ORG", "API_KEY", "URL_CREDENTIAL",
+         "INTERNAL_CODENAME", "CODE_IDENT")
 SCENARIOS = ("user_prompt", "system_prompt", "tool_args", "tool_result", "memory_note", "file_snippet")
 SURFACE_FORMS = ("plain", "delimited", "obfuscated", "structured")
 DISCLOSURES = ("direct", "quasi", "none")
 POLICIES = ("must_redact", "generalize", "benign")
-SUBSETS = ("base", "minimal_pair", "multi_entity", "document")
+SUBSETS = ("base", "minimal_pair", "multi_entity", "document",
+           "conversation", "cascade", "internal_id", "purpose_scope")
 
 # 工信部已分配的 11 位公众移动通信网号（3 位前缀）。
 # 来源：维基百科《中国大陆移动终端通信号码》「号段分配」表（2026-12 核对）。

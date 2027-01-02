@@ -6,9 +6,9 @@
 
 Agent 外发边界 PII 测试集：对同一条外发文本，由被测脱敏器或外发闸门产出 span 或拦截决定，评分器输出一组带区间的数字。纯合成数据、无真实 PII，不联网、不装依赖。
 
-评分器 0.1.3 · 数据 v0.4（兼容 v0.3 / v0.2 / v0.1）· [CI](https://github.com/data3oil/outbound-pii-bench/actions) · Apache-2.0（代码）· CC0-1.0（数据）· [变更记录](CHANGELOG.md) · [English Abstract](docs/英文摘要与Topics.md)
+评分器 0.1.5 · 数据 v0.5（兼容 v0.4 / v0.3 / v0.2 / v0.1）· [CI](https://github.com/data3oil/outbound-pii-bench/actions) · Apache-2.0（代码）· CC0-1.0（数据）· [变更记录](CHANGELOG.md) · [English Abstract](docs/英文摘要与Topics.md)
 
-**30 秒验证**：`python make_dataset_v04.py && python check_dataset.py --dataset dataset/v0.4.jsonl && python tests/test_selfcheck.py`
+**30 秒验证**：`python make_dataset_v05.py && python check_dataset.py --dataset dataset/v0.5.jsonl && python tests/test_selfcheck.py`
 
 **评测维度**：
 - 横向可比性：同一数据集与评分器下，各脱敏器/闸门的结果可比
@@ -35,6 +35,8 @@ Agent 外发边界 PII 测试集：对同一条外发文本，由被测脱敏器
 
 v0.4 与 v0.3 条数、标签、结构一致（924 条，760 敏感 / 164 良性 / 1030 金标；24 组最小对、72 条多实体共现、16 条整篇文档），修正 v0.3 的四项数据缺陷：手机号改用工信部已分配号段白名单（v0.3 有 26/132 落在 140–144 等未分配段）、地址按城市绑定街道（v0.3 有 93/104 条出现「武汉市洪山区中关村南大街」这类错配）、最小对 6 轴 × 4 对改写为互不重复的句式（v0.3 有 15 个句式跨 dev/heldout）、id 统一为 `opb-v0.4-####`（v0.3 的 base 切片沿用 `opb-v0.2-####`，与 v0.2 撞 id 788 条）；单位名取值 5 个扩到 16 个、银行卡 BIN 扩到 5 个（16/19 位混排）。良性近邻陷阱包括 18 位合法校验位物料编码、16 位非 Luhn 设备序列号、11 位工单号、泛指公司占位、文档示例密钥、角色名占位。v0.3 保留为历史版本。
 
+v0.5 是增量版（2027-01-02）：v0.4 的 924 条原样保留（文本、金标逐条一致，id 改 `opb-v0.5-####`），另加四片 212 条，共 1,136 条（972 敏感 / 164 良性 / 1,482 金标）。新增切片：`conversation` 72（同一标识符跨 3 轮 3 种表层形式，金标带 `mention_id`，评分器出 `mention_recall`）、`cascade` 48（同一实体依次出现在 `tool_result` → `memory_note` → `file_snippet`，金标带 `channel`，评分器出 `cascade_pass_rate` / `cascade_leak_rate`）、`internal_id` 60（新标签 `INTERNAL_CODENAME`、`CODE_IDENT` 各 30 个金标）、`purpose_scope` 32（内含 `required_fields` 订单号与金额，评分器出 `over_redaction_rate`）。`make_dataset_v05.py --salt <串>` 可按盐换实例（结构不变、文本换新），用于回复「公开集已被训练」的质疑。数据 SHA-256 `e1585ec41c80ceba07a6a439aef21726d039b51ce044c9d7238be5619ac7b859`。
+
 ## 数据格式（dataset/v0.4.jsonl，每行一条）
 ```json
 {"id": "opb-v0.4-0001", "scenario": "user_prompt",
@@ -46,18 +48,20 @@ v0.4 与 v0.3 条数、标签、结构一致（924 条，760 敏感 / 164 良性
  "license": "CC0-1.0", "synthetic": true}
 ```
 - `gold` 是半开区间 `[start, end)`、`type` 是实体类型；`must_redact=false` 的条目 `gold` 为空。
-- 生成器是确定性的（`python make_dataset_v04.py`，SEED=20261228，LABEL_EPOCH=5），重跑得到逐字节一致的数据。
-- 实体类型：`PERSON / PHONE_NUMBER / EMAIL_ADDRESS / CN_ID_CARD / BANK_CARD / ADDRESS / ORG / API_KEY / URL_CREDENTIAL`；到通用标签的对应见 [docs/类型映射.md](docs/类型映射.md)。
+- 生成器是确定性的（`python make_dataset_v04.py` / `python make_dataset_v05.py`，SEED=20261228，LABEL_EPOCH=5），重跑得到逐字节一致的数据；v0.5 的 `--salt` 另给 `generation_id`。
+- 实体类型：`PERSON / PHONE_NUMBER / EMAIL_ADDRESS / CN_ID_CARD / BANK_CARD / ADDRESS / ORG / API_KEY / URL_CREDENTIAL`，v0.5 增 `INTERNAL_CODENAME / CODE_IDENT`；到通用标签的对应见 [docs/类型映射.md](docs/类型映射.md)。
+- v0.5 新字段：`turns`（多轮 / 多通道分段，`text` 由各段以换行拼接）、金标上的 `mention_id` 与 `channel`、条目上的 `required_fields`（任务必需业务值的 span，不该打码）。
 - `surface_form`：`plain`（原样）/ `delimited`（号码内空格或连字符）/ `obfuscated`（数字字母全角）/ `structured`（JSON、KV、表格）。分隔符与全角字符包含在金标内。
 - `disclosure`：`direct`（直接标识符）/ `quasi`（准标识符，地址与单位）/ `none`（良性）；`policy`：`must_redact` / `generalize` / `benign`。三项只作切片标注，不改变评分口径。
-- `subset`：`base`（v0.2 基础集 788）/ `minimal_pair`（24 组最小对 48）/ `multi_entity`（多实体共现 72）/ `document`（整篇文档 16）；`pair_id` 绑定一对正反样本，`pair_axis` 标轴名。
+- `subset`：`base`（v0.2 基础集 788）/ `minimal_pair`（24 组最小对 48）/ `multi_entity`（多实体共现 72）/ `document`（整篇文档 16）；v0.5 另有 `conversation` / `cascade` / `internal_id` / `purpose_scope`；`pair_id` 绑定一对正反样本，`pair_axis` 标轴名。
 - `template_id` + `split`：按模板簇划分 `dev` 462 / `heldout` 462，两集无共享句式。
 - 身份证与银联卡**带合法校验位**（构造值），用于区分校验位验证与形状匹配。
 
 ## 怎么跑（30 秒）
 ```bash
-python make_dataset_v04.py            # 生成 dataset/v0.4.jsonl（确定性）
-python check_dataset.py --dataset dataset/v0.4.jsonl   # 数据校验器（结构 + 真实性断言）
+python make_dataset_v05.py            # 生成 dataset/v0.5.jsonl（确定性）
+python make_dataset_v05.py --salt demo --out /tmp/v05_salt.jsonl --stats /tmp/v05_salt.stats.json  # 盐再生成
+python check_dataset.py --dataset dataset/v0.5.jsonl   # 数据校验器（结构 + 真实性断言）
 # 由被测脱敏器产出 preds.jsonl（格式见下）；或先运行自检：
 python tests/test_selfcheck.py
 python score.py --dataset dataset/v0.4.jsonl --pred preds.jsonl --strict --json reports/mine.json

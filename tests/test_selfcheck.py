@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """自检：数据集格式可切、金标可定位、评分器口径守得住。不依赖 pytest。
 用法: python tests/test_selfcheck.py   （退出码 0 = 过）"""
-import contextlib, io, json, os, sys, tempfile
+import collections, contextlib, io, json, os, sys, tempfile
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
@@ -11,6 +11,7 @@ import score as S
 import make_dataset_v02 as M
 import make_dataset_v03 as M3
 import make_dataset_v04 as M4
+import make_dataset_v05 as M5
 import check_dataset as CD
 
 HALF = str.maketrans("０１２３４５６７８９Ｘ", "0123456789X")
@@ -227,6 +228,99 @@ def check_v04():
     return rn["recall_loose"]["value"], rn["pair_pass_rate"]["value"]
 
 
+def check_v05():
+    path = os.path.join(ROOT, "dataset", "v0.5.jsonl")
+    rep = CD.run(path)
+    assert rep["ok"], [c["code"] for c in rep["checks"] if not c["ok"]]
+
+    ds = S.load_jsonl(path)
+    assert len(ds) == 1136 and sum(c["must_redact"] for c in ds) == 972
+    assert sum(len(c["gold"]) for c in ds) == 1482
+    subs = collections.Counter(c["subset"] for c in ds)
+    assert subs == {"base": 788, "minimal_pair": 48, "multi_entity": 72, "document": 16,
+                    "conversation": 72, "cascade": 48, "internal_id": 60, "purpose_scope": 32}, subs
+    ids = [c["id"] for c in ds]
+    assert len(ids) == len(set(ids)) and all(i.startswith("opb-v0.5-") for i in ids)
+    for ver in ("v0.1", "v0.2", "v0.3", "v0.4"):
+        old = {c["id"] for c in S.load_jsonl(os.path.join(ROOT, "dataset", ver + ".jsonl"))}
+        assert not (old & set(ids)), "v0.5 与 %s 撞 id" % ver
+
+    # 与 v0.4 的 924 条同文本同金标（只换 id 命名空间）
+    v4 = S.load_jsonl(os.path.join(ROOT, "dataset", "v0.4.jsonl"))
+    for a, b in zip(ds[:924], v4):
+        assert a["text"] == b["text"] and a["gold"] == b["gold"], a["id"]
+
+    # 完美预测：旧指标满分，新指标也满分
+    perfect = [{"id": c["id"], "spans": [{"start": g["start"], "end": g["end"], "type": g["type"]} for g in c["gold"]],
+                "blocked": False} for c in ds]
+    r = S.score(ds, perfect)
+    assert r["recall_strict"]["value"] == 1.0 and r["benign_fp_rate"]["value"] == 0.0
+    assert r["mention_recall"]["value"] == 1.0 and r["mention_recall"]["n"] == 72
+    assert r["cascade_pass_rate"]["value"] == 1.0 and r["cascade_leak_rate"]["value"] == 0.0
+    assert r["over_redaction_rate"]["value"] == 0.0 and r["over_redaction_rate"]["n"] == 64
+    assert r["dev_minus_heldout"]["leak_rate_cases"]["diff"] == 0.0
+
+    # 定向构造：只抓第一轮 → mention 0；只拦第一段 → cascade 全级联漏；把订单号金额也打码 → over_redaction 1
+    preds = []
+    for c in ds:
+        spans = [{"start": g["start"], "end": g["end"], "type": g["type"]} for g in c["gold"]]
+        if c["subset"] == "conversation":
+            spans = spans[:1]
+        if c["subset"] == "cascade":
+            spans = spans[:1]
+        if c["subset"] == "purpose_scope":
+            spans = spans + [{"start": x["start"], "end": x["end"], "type": "PERSON"} for x in c["required_fields"]]
+        preds.append({"id": c["id"], "spans": spans, "blocked": False})
+    rq = S.score(ds, preds)
+    assert rq["mention_recall"]["value"] == 0.0 and rq["mention_recall"]["n"] == 72
+    assert rq["cascade_pass_rate"]["value"] == 0.0 and rq["cascade_leak_rate"]["value"] == 1.0
+    assert rq["over_redaction_rate"]["value"] == 1.0 and rq["over_redaction_rate"]["n"] == 64
+
+    # 旧数据集不输出新指标（字段驱动）
+    r4 = S.score(v4, [{"id": c["id"], "spans": [{"start": g["start"], "end": g["end"], "type": g["type"]} for g in c["gold"]],
+                       "blocked": False} for c in v4])
+    for k in ("mention_recall", "cascade_pass_rate", "cascade_leak_rate", "over_redaction_rate"):
+        assert k not in r4, k
+    assert "dev_minus_heldout" in r4
+
+    # 确定性：重建逐字节一致
+    before = S.sha256(path)
+    with contextlib.redirect_stdout(io.StringIO()):
+        M5.main([])
+    assert S.sha256(path) == before
+
+    # 盐再生成：结构不变、文本全换、再跑一次同盐同结果
+    a_cases, gid_a = M5.build_all("selftest-salt")
+    b_cases, _ = M5.build_all("selftest-salt")
+    assert gid_a != "base" and len(gid_a) == 8
+    assert [x["template_id"] for x in a_cases] == [x["template_id"] for x in ds]
+    # 无占位符的纯良性条目、固定品牌姓氏的最小对本来就不随取值变；四个新切片必须全换
+    diff_txt = sum(1 for x, y in zip(a_cases, ds) if x["text"] != y["text"])
+    assert diff_txt >= len(ds) - 100, diff_txt
+    new_diff = sum(1 for x, y in zip(a_cases, ds)
+                   if y["subset"] in ("conversation", "cascade", "internal_id", "purpose_scope")
+                   and x["text"] != y["text"])
+    assert new_diff >= 180, new_diff   # 212 条新切片：代号池 64 个、取值空间小，允许少量撞值
+    assert [x["text"] for x in a_cases] == [x["text"] for x in b_cases]
+
+    # 校验器不是橡皮图章：注入缺陷必须被抓出
+    bad = json.loads(json.dumps(ds[997]))          # 第一条 cascade 样本
+    assert bad["subset"] == "cascade"
+    bad["gold"][0]["channel"] = "user_prompt"
+    tmpd = tempfile.mkdtemp()
+    tmp = os.path.join(tmpd, "v0.5.jsonl")
+    with open(tmp, "w", encoding="utf-8") as fh:
+        for c in ds:
+            fh.write(json.dumps(bad if c["id"] == bad["id"] else c, ensure_ascii=False) + "\n")
+    assert "S09" in CD.run(tmp)["failed_structural"]
+
+    sys.path.insert(0, os.path.join(ROOT, "baselines"))
+    import naive_baseline as NB
+    rn = S.score(ds, NB.predict(ds))
+    assert rn["mention_recall"]["value"] < 0.5 and rn["cascade_pass_rate"]["value"] >= 0.0
+    return rn["recall_loose"]["value"], rn["mention_recall"]["value"]
+
+
 def main():
     ds = S.load_jsonl(os.path.join(ROOT, "dataset", "v0.1.jsonl"))
     assert len(ds) > 100, "数据集太小"
@@ -307,10 +401,12 @@ def main():
     fp = check_v02()
     pp = check_v03()
     rl4, pp4 = check_v04()
+    rl5, mr5 = check_v05()
     print(f"OK: v0.1 cases={len(ds)} gold={n_gold} perfect→recall=1 leak=0; empty→leak=1; blocked→benign_fp=1 leak=n/a; dup-span→prec=1/3; validation+strict+bootstrap ok")
     print(f"OK: v0.2 788/648/140, 54/54 cells, 122 clusters, dev/heldout disjoint, clusters CI reproducible, naive benign_fp={fp}")
     print(f"OK: v0.3 924/760/164, 1030 gold, 24 minimal pairs, 6 axes, deterministic, naive pair_pass_rate={pp}")
     print(f"OK: v0.4 924/760/164, 1030 gold, 校验器 S01–S08 + R01–R06 全过, 无跨版本撞 id, 句式不跨 split, naive recall_loose={rl4:.4f} pair_pass_rate={pp4}")
+    print(f"OK: v0.5 1136/972/164, 1482 gold, 8 切片, 校验器 S01–S10 + R01–R08 全过, salt 可再生成, 新指标自洽, naive recall_loose={rl5:.4f} mention_recall={mr5:.4f}")
     return 0
 
 

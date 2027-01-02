@@ -1,5 +1,19 @@
 # 变更记录
 
+## 0.1.5 (2027-01-02) · 数据 v0.5
+
+评分器升至 0.1.5（新增附加指标，旧指标口径不变，v0.1–v0.4 报告数字不变、补齐 `dev_minus_heldout` 与版本号）。v0.5 是**增量版**：保留 v0.4 的 924 条（文本与金标逐条一致，id 改 `opb-v0.5-####`），另加四片共 212 条，总 1,136 条 / 972 敏感 / 164 良性 / 1,482 金标 / 8 个切片。
+
+- **`conversation`（72 条，12 模板 × 6）**：同一标识符跨 3 轮、以 3 种表层形式（原样 / 分隔 / 全角）反复出现，金标带 `mention_id`；评分器新增 `mention_recall`（整组提及全被兑现才算覆盖）。对应 PII-TRACE 的跨轮标识符簇。
+- **`cascade`（48 条，8 模板 × 6）**：同一实体依次出现在 `tool_result` → `memory_note` → `file_snippet` 三个外发点，金标带 `channel`；新增 `cascade_pass_rate`（三段全兑现）与 `cascade_leak_rate`（至少一段已兑现、另一段仍泄漏）。对应 AgentLeak 的通道级联。
+- **`internal_id`（60 条，12 模板 × 5）**：新增两类标签 `INTERNAL_CODENAME`（内部项目代号，两字+计划/工程/系统/平台）与 `CODE_IDENT`（库表 / 服务 / 任务标识，`前缀_词_词`）。对应 LLM-Redactor 的 wl2/wl4 负载。`zh_rules.TYPES` 扩到 11 类，`docs/类型映射.md` 补两行。
+- **`purpose_scope`（32 条，8 模板 × 4）**：敏感条目内含 `required_fields`（订单号、金额，任务必需、不该打码）；新增 `over_redaction_rate`。
+- **`--salt` 再生成**：`make_dataset_v05.py --salt <串>` 用 sha256 派生随机流，模板归属与切片结构不变，实体取值与文本换新（1,136 条中 1,043 条文本改变；不变的为无占位符良性句、固定品牌姓氏最小对与代号池撞值）。stats 记 `generation_id`（8 位）。
+- **`dev_minus_heldout`**：报告并列 dev / heldout 两侧 `leak_rate_cases` 与 `recall_loose` 及差值，用于看公开调参是否只对 dev 有效。
+- 校验器新增 S09（turns 与 text 一致、金标落在单轮并带 mention_id / channel）、S10（required_fields 可切回原文、不重叠）、R07（内部代号与代码标识形状）、R08（同组提及 ≥2 处、同类型、跨轮）；自检加 `check_v05`（完美预测新指标满分、定向构造预测、旧数据集不输出新字段、确定性、盐再生成、注入缺陷必须被抓）。
+- 新增 `dataset/v0.5.jsonl`（SHA-256 见 README）、`dataset/v0.5.stats.json`、`baselines/naive_v05_preds.jsonl` / `naive_v05_report.json`（朴素正则 `recall_loose` 0.4393、`leak_rate_cases` 0.7366、`mention_recall` 0.0000、`over_redaction_rate` 0.0000）。v0.1–v0.4 数据与基线分数不动（仅报告补 `dev_minus_heldout` 与版本号）。CI 同步生成并校验 v0.5。
+
+
 ## 0.1.4 (2026-12-31) · 数据 v0.4
 
 评分器版本 0.1.3、指标口径 `opb-metrics/0.1.1` 不变；v0.1 / v0.2 / v0.3 数据与基线数字不动。按「全网/全社区对标 + 自查不合主流的形状错」核出 v0.3 四项 P0 数据缺陷，v0.4 全部修正（条数、标签、结构不变，924 条 / 1030 金标 / 186 簇 / 24 对）：
