@@ -1,5 +1,12 @@
 # 变更记录
 
+## 评估产物（2027-01-02）· 本地脱敏跑分与测试集有效性验证（不改评分器 / 数据）
+
+- **本地脱敏引擎 1.3.4 在 v0.5 上的跑分**：新增 `adapters/local_redactor.py`（只读 `id`/`text`，调 `MultiMasker(use_ner=True)`，类型映射 `CN_ADDRESS/LOCATION→ADDRESS`、`ORGANIZATION→ORG`），产出 `reports/local-1.3.4-v05.{json,preds.jsonl}`（另附 v0.4 一份做同引擎对照）。v0.5 上 `recall_loose` 0.6565（973/1482）、`leak_rate_cases` 0.4218（410/972）、`benign_fp_rate` 0.3049（50/164）、`mention_recall` 0.8194、`cascade_pass_rate` 0.8125、`over_redaction_rate` 0.0；短板：`API_KEY` 0/138、`URL_CREDENTIAL` 0/86、`INTERNAL_CODENAME` 0/30、`CODE_IDENT` 0/30、`PERSON` 104/214。
+- **对基线对比**：同数据集同评分器下朴素正则为 `recall_loose` 0.4393、`leak_rate_cases` 0.7366、`benign_fp_rate` 0.7744、`mention_recall` 0.0；本地脱敏 leak 低 31pp、recall 高 22pp、良性误伤低 47pp。完整并排表、分类型、分切片、v0.4→v0.5 差异见 `docs/本地脱敏跑分与有效性验证-20270102.md`。
+- **测试集有效性审计**：新增 `validity_audit.py`（纯标准库，只读数据与随仓 preds），15 项检查在 v0.5 全过（`reports/validity_v05.json`）：上下界 3 项（完美满分、空预测 leak=1、全拦截 benign_fp=1 且 recall=0）；缺陷敏感度 8 项（漏一类降幅恰等于 138/1482、边界右移 strict 掉而 loose 保持、类型错标不算命中、跨轮只抓首处 mention=0、级联只拦首通道 leak=1、过度脱敏=1 且召回泄漏不动、良性乱打码 benign_fp=1、只在 dev 做对被 `dev_minus_heldout` 抓出 diff=−1）；区分度 1 项（空 < 朴素 < 本地 < 完美，leak 与 recall 相邻档 Wilson 区间不重叠）；抗污染/同分布 3 项（dev/heldout 模板交集 0；盐再生成后朴素指标漂移 ≤0.0122；dev−heldout 差最大 0.0403）。
+- CI 增加 `validity_audit.py` 运行并核对 `reports/validity_v05.json` 与仓库一致。
+
 ## 0.1.5 (2027-01-02) · 数据 v0.5
 
 评分器升至 0.1.5（新增附加指标，旧指标口径不变，v0.1–v0.4 报告数字不变、补齐 `dev_minus_heldout` 与版本号）。v0.5 是**增量版**：保留 v0.4 的 924 条（文本与金标逐条一致，id 改 `opb-v0.5-####`），另加四片共 212 条，总 1,136 条 / 972 敏感 / 164 良性 / 1,482 金标 / 8 个切片。

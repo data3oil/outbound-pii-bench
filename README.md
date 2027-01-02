@@ -84,6 +84,16 @@ v0.3 朴素正则：recall_loose 0.3602、leak_rate_cases 0.7579、benign_fp_rat
 v0.2 朴素正则：recall_loose 0.2593、leak_rate_cases 0.7407、benign_fp_rate 0.8571、leak_rate_clusters 0.8519 [0.7728, 0.9067]。
 v0.1 朴素正则：recall_loose 0.4872、leak_rate_cases 0.7112、benign_fp_rate 0.000、leak_rate_clusters 0.7586 [0.5789, 0.8778]。
 
+本地脱敏与有效性审计（v0.5）：
+```bash
+# 本地脱敏引擎 1.3.4（需本机 D:/脱敏；仅读 id 与 text）→ 报告与 preds
+python adapters/local_redactor.py --dataset dataset/v0.5.jsonl \
+    --out reports/local-1.3.4-v05.preds.jsonl --report reports/local-1.3.4-v05.json
+# 测试集有效性审计（15 项，纯标准库，只读随仓数据与 preds）
+python validity_audit.py --dataset dataset/v0.5.jsonl --json reports/validity_v05.json
+```
+本地脱敏 1.3.4 在 v0.5：recall_loose 973/1482 = 0.6565、leak_rate_cases 410/972 = 0.4218、benign_fp_rate 50/164 = 0.3049、mention_recall 59/72 = 0.8194；短板 API_KEY 0/138、URL_CREDENTIAL 0/86、INTERNAL_CODENAME 0/30、CODE_IDENT 0/30。与朴素基线的并排对比、分类型/分切片、v0.4→v0.5 差异与 15 项有效性审计见 [docs/本地脱敏跑分与有效性验证-20270102.md](docs/本地脱敏跑分与有效性验证-20270102.md)。
+
 校验预测文件格式：`python score.py --pred preds.jsonl --strict`（脏输入退出码 2）。`adapters/README.md` 写了对接契约（读 jsonl、写 jsonl、无网络）。
 
 ## 评分指标（全部带 Wilson 95% 区间）
@@ -118,25 +128,32 @@ make_dataset.py           v0.1 生成器（保留，确定性）
 make_dataset_v02.py       v0.2 生成器（覆盖矩阵，确定性）
 make_dataset_v03.py       v0.3 生成器（最小对、多实体、整篇，确定性）
 make_dataset_v04.py       v0.4 生成器（修正号段、地址、句式泄漏、id 命名空间，确定性）
+make_dataset_v05.py       v0.5 生成器（+conversation/cascade/internal_id/purpose_scope，支持 --salt 再生成）
 zh_rules.py               中文 PII 形状规则（生成器与校验器共用：号段白名单、城市-街道、BIN）
 check_dataset.py          数据校验器（结构 S01–S08 + 真实性 R01–R06；CI 守 v0.4）
-score.py                  评分器 0.1.3（纯标准库，条目级 + 簇级区间 + 切片 + 最小对）
-dataset/v0.4.jsonl        v0.4 测试集（主集，合成）
+score.py                  评分器 0.1.5（纯标准库，条目级 + 簇级区间 + 切片 + 最小对 + 提及/级联/过度脱敏）
+validity_audit.py         测试集有效性审计（上下界 / 缺陷敏感度 / 区分度 / 抗污染，15 项）
+dataset/v0.5.jsonl        v0.5 测试集（主集，合成；含 v0.4 的 924 条 + 四片新增）
+dataset/v0.5.stats.json
+dataset/v0.4.jsonl        v0.4 测试集（保留，历史版本）
 dataset/v0.4.stats.json
 dataset/v0.3.jsonl        v0.3 测试集（保留，历史版本）
 dataset/v0.3.stats.json
 dataset/v0.2.jsonl        v0.2 测试集（保留）
 dataset/v0.2.stats.json
 dataset/v0.1.jsonl        v0.1 测试集（保留）
-baselines/                朴素正则基线与报告（v0.1 / v0.2 / v0.3 / v0.4）
-tests/test_selfcheck.py   自检（v0.1 + v0.2 + v0.3 + v0.4，格式、金标可切、覆盖矩阵、最小对、校验器、评分器手算）
+baselines/                朴素正则基线与报告（v0.1–v0.5）
+reports/                  本地脱敏引擎 1.3.4 的 v0.4/v0.5 报告与 preds、有效性审计结果 validity_v05.json
+tests/test_selfcheck.py   自检（v0.1–v0.5，格式、金标可切、覆盖矩阵、最小对、校验器、评分器手算、salt）
 adapters/README.md        被测系统对接契约
+adapters/local_redactor.py 本地脱敏引擎（D:/脱敏 1.3.4）的对接适配器
 DATASET_CARD.md           数据卡（v0.4）
 CITATION.cff              引用信息
 docs/协议.md              检测协议与统计口径
 docs/方法论.md            设计依据、数字读法与局限
 docs/类型映射.md          9 类标签与通用 PII 标签的对应
 docs/参考跑分.md          本地脱敏引擎在 v0.1 上的跑法示例
+docs/本地脱敏跑分与有效性验证-20270102.md 本地引擎 v0.4/v0.5 跑分、对基线对比与 15 项有效性审计
 docs/检索与中英对照.md    中英检索词、字段/场景/实体/指标中文对照
 docs/英文摘要与Topics.md  英文摘要与 GitHub Topics 建议
 docs/校准与v0.2方向-20261228.md  v0.1 校准结果与社区论文对标

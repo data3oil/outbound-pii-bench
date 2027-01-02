@@ -60,3 +60,7 @@ jobs:
               assert r["metrics_version"] == score.METRICS_VERSION and r["scorer_version"] == score.SCORER_VERSION, p
           print("fingerprints ok")
           PY
+      - name: 测试集有效性审计（15 项，只读数据与随仓 preds）
+        run: |
+          python validity_audit.py --dataset dataset/v0.5.jsonl --json reports/validity_v05.json
+          git diff --exit-code -- reports/validity_v05.json

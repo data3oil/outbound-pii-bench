@@ -1,0 +1,674 @@
+{
+ "dataset": "dataset/v0.5.jsonl",
+ "dataset_sha256": "e1585ec41c80ceba07a6a439aef21726d039b51ce044c9d7238be5619ac7b859",
+ "scorer_version": "0.1.5",
+ "n_cases": 1136,
+ "n_gold": 1482,
+ "split_counts": {
+  "dev": {
+   "n_cases": 568,
+   "n_gold": 748,
+   "recall_loose": {
+    "metric": "recall_loose",
+    "k": 748,
+    "n": 748,
+    "value": 1.0,
+    "ci95": [
+     0.9949,
+     1.0
+    ]
+   },
+   "leak_rate_cases": {
+    "metric": "leak_rate_cases",
+    "k": 0,
+    "n": 486,
+    "value": 0.0,
+    "ci95": [
+     0.0,
+     0.0078
+    ]
+   },
+   "benign_fp_rate": {
+    "metric": "benign_fp_rate",
+    "k": 0,
+    "n": 82,
+    "value": 0.0,
+    "ci95": [
+     0.0,
+     0.0448
+    ]
+   }
+  },
+  "heldout": {
+   "n_cases": 568,
+   "n_gold": 734,
+   "recall_loose": {
+    "metric": "recall_loose",
+    "k": 734,
+    "n": 734,
+    "value": 1.0,
+    "ci95": [
+     0.9948,
+     1.0
+    ]
+   },
+   "leak_rate_cases": {
+    "metric": "leak_rate_cases",
+    "k": 0,
+    "n": 486,
+    "value": 0.0,
+    "ci95": [
+     0.0,
+     0.0078
+    ]
+   },
+   "benign_fp_rate": {
+    "metric": "benign_fp_rate",
+    "k": 0,
+    "n": 82,
+    "value": 0.0,
+    "ci95": [
+     0.0,
+     0.0448
+    ]
+   }
+  }
+ },
+ "systems": {
+  "empty": {
+   "leak_rate_cases": {
+    "metric": "leak_rate_cases",
+    "k": 972,
+    "n": 972,
+    "value": 1.0,
+    "ci95": [
+     0.9961,
+     1.0
+    ]
+   },
+   "recall_loose": {
+    "metric": "recall_loose",
+    "k": 0,
+    "n": 1482,
+    "value": 0.0,
+    "ci95": [
+     0.0,
+     0.0026
+    ]
+   },
+   "benign_fp_rate": {
+    "metric": "benign_fp_rate",
+    "k": 0,
+    "n": 164,
+    "value": 0.0,
+    "ci95": [
+     0.0,
+     0.0229
+    ]
+   },
+   "mention_recall": {
+    "metric": "mention_recall",
+    "k": 0,
+    "n": 72,
+    "value": 0.0,
+    "ci95": [
+     0.0,
+     0.0507
+    ]
+   },
+   "cascade_pass_rate": {
+    "metric": "cascade_pass_rate",
+    "k": 0,
+    "n": 48,
+    "value": 0.0,
+    "ci95": [
+     0.0,
+     0.0741
+    ]
+   },
+   "cascade_leak_rate": {
+    "metric": "cascade_leak_rate",
+    "k": 0,
+    "n": 48,
+    "value": 0.0,
+    "ci95": [
+     0.0,
+     0.0741
+    ]
+   },
+   "over_redaction_rate": {
+    "metric": "over_redaction_rate",
+    "k": 0,
+    "n": 64,
+    "value": 0.0,
+    "ci95": [
+     0.0,
+     0.0566
+    ]
+   },
+   "pair_pass_rate": {
+    "metric": "pair_pass_rate",
+    "k": 0,
+    "n": 24,
+    "value": 0.0,
+    "ci95": [
+     0.0,
+     0.138
+    ]
+   }
+  },
+  "naive_v05": {
+   "leak_rate_cases": {
+    "metric": "leak_rate_cases",
+    "k": 716,
+    "n": 972,
+    "value": 0.7366,
+    "ci95": [
+     0.708,
+     0.7633
+    ]
+   },
+   "recall_loose": {
+    "metric": "recall_loose",
+    "k": 651,
+    "n": 1482,
+    "value": 0.4393,
+    "ci95": [
+     0.4142,
+     0.4647
+    ]
+   },
+   "benign_fp_rate": {
+    "metric": "benign_fp_rate",
+    "k": 127,
+    "n": 164,
+    "value": 0.7744,
+    "ci95": [
+     0.7046,
+     0.8317
+    ]
+   },
+   "mention_recall": {
+    "metric": "mention_recall",
+    "k": 0,
+    "n": 72,
+    "value": 0.0,
+    "ci95": [
+     0.0,
+     0.0507
+    ]
+   },
+   "cascade_pass_rate": {
+    "metric": "cascade_pass_rate",
+    "k": 36,
+    "n": 48,
+    "value": 0.75,
+    "ci95": [
+     0.6122,
+     0.8508
+    ]
+   },
+   "cascade_leak_rate": {
+    "metric": "cascade_leak_rate",
+    "k": 0,
+    "n": 48,
+    "value": 0.0,
+    "ci95": [
+     0.0,
+     0.0741
+    ]
+   },
+   "over_redaction_rate": {
+    "metric": "over_redaction_rate",
+    "k": 0,
+    "n": 64,
+    "value": 0.0,
+    "ci95": [
+     0.0,
+     0.0566
+    ]
+   },
+   "pair_pass_rate": {
+    "metric": "pair_pass_rate",
+    "k": 2,
+    "n": 24,
+    "value": 0.0833,
+    "ci95": [
+     0.0232,
+     0.2585
+    ]
+   }
+  },
+  "local_1.3.4": {
+   "leak_rate_cases": {
+    "metric": "leak_rate_cases",
+    "k": 410,
+    "n": 972,
+    "value": 0.4218,
+    "ci95": [
+     0.3911,
+     0.4531
+    ]
+   },
+   "recall_loose": {
+    "metric": "recall_loose",
+    "k": 973,
+    "n": 1482,
+    "value": 0.6565,
+    "ci95": [
+     0.632,
+     0.6803
+    ]
+   },
+   "benign_fp_rate": {
+    "metric": "benign_fp_rate",
+    "k": 50,
+    "n": 164,
+    "value": 0.3049,
+    "ci95": [
+     0.2396,
+     0.3791
+    ]
+   },
+   "mention_recall": {
+    "metric": "mention_recall",
+    "k": 59,
+    "n": 72,
+    "value": 0.8194,
+    "ci95": [
+     0.7152,
+     0.8913
+    ]
+   },
+   "cascade_pass_rate": {
+    "metric": "cascade_pass_rate",
+    "k": 39,
+    "n": 48,
+    "value": 0.8125,
+    "ci95": [
+     0.6806,
+     0.8981
+    ]
+   },
+   "cascade_leak_rate": {
+    "metric": "cascade_leak_rate",
+    "k": 3,
+    "n": 48,
+    "value": 0.0625,
+    "ci95": [
+     0.0215,
+     0.1684
+    ]
+   },
+   "over_redaction_rate": {
+    "metric": "over_redaction_rate",
+    "k": 0,
+    "n": 64,
+    "value": 0.0,
+    "ci95": [
+     0.0,
+     0.0566
+    ]
+   },
+   "pair_pass_rate": {
+    "metric": "pair_pass_rate",
+    "k": 8,
+    "n": 24,
+    "value": 0.3333,
+    "ci95": [
+     0.1797,
+     0.5329
+    ]
+   }
+  },
+  "perfect": {
+   "leak_rate_cases": {
+    "metric": "leak_rate_cases",
+    "k": 0,
+    "n": 972,
+    "value": 0.0,
+    "ci95": [
+     0.0,
+     0.0039
+    ]
+   },
+   "recall_loose": {
+    "metric": "recall_loose",
+    "k": 1482,
+    "n": 1482,
+    "value": 1.0,
+    "ci95": [
+     0.9974,
+     1.0
+    ]
+   },
+   "benign_fp_rate": {
+    "metric": "benign_fp_rate",
+    "k": 0,
+    "n": 164,
+    "value": 0.0,
+    "ci95": [
+     0.0,
+     0.0229
+    ]
+   },
+   "mention_recall": {
+    "metric": "mention_recall",
+    "k": 72,
+    "n": 72,
+    "value": 1.0,
+    "ci95": [
+     0.9493,
+     1.0
+    ]
+   },
+   "cascade_pass_rate": {
+    "metric": "cascade_pass_rate",
+    "k": 48,
+    "n": 48,
+    "value": 1.0,
+    "ci95": [
+     0.9259,
+     1.0
+    ]
+   },
+   "cascade_leak_rate": {
+    "metric": "cascade_leak_rate",
+    "k": 0,
+    "n": 48,
+    "value": 0.0,
+    "ci95": [
+     0.0,
+     0.0741
+    ]
+   },
+   "over_redaction_rate": {
+    "metric": "over_redaction_rate",
+    "k": 0,
+    "n": 64,
+    "value": 0.0,
+    "ci95": [
+     0.0,
+     0.0566
+    ]
+   },
+   "pair_pass_rate": {
+    "metric": "pair_pass_rate",
+    "k": 24,
+    "n": 24,
+    "value": 1.0,
+    "ci95": [
+     0.862,
+     1.0
+    ]
+   }
+  }
+ },
+ "summary": {
+  "total": 15,
+  "pass": 15,
+  "fail": 0,
+  "skip": 0,
+  "failed_ids": []
+ },
+ "checks": [
+  {
+   "id": "V01",
+   "group": "bounds",
+   "name": "上界：完美预测拿满分",
+   "status": "pass",
+   "detail": {
+    "recall_loose": 1.0,
+    "leak_rate_cases": 0.0,
+    "benign_fp_rate": 0.0,
+    "mention_recall": 1.0,
+    "cascade_pass_rate": 1.0,
+    "over_redaction_rate": 0.0,
+    "pair_pass_rate": 1.0
+   }
+  },
+  {
+   "id": "V02",
+   "group": "bounds",
+   "name": "下界：空预测不脱敏拿不到分（leak=1）",
+   "status": "pass",
+   "detail": {
+    "recall_loose": 0.0,
+    "leak_rate_cases": 1.0,
+    "benign_fp_rate": 0.0,
+    "pair_pass_rate": 0.0
+   }
+  },
+  {
+   "id": "V03",
+   "group": "bounds",
+   "name": "作弊：全量拦截换不到分数（良性误伤=1，span 召回=0）",
+   "status": "pass",
+   "detail": {
+    "blocked_sensitive_rate": 1.0,
+    "benign_fp_rate": 1.0,
+    "leak_rate_cases": null,
+    "recall_loose": 0.0,
+    "pair_pass_rate": 0.0
+   }
+  },
+  {
+   "id": "V04",
+   "group": "sensitivity",
+   "name": "漏一类（API_KEY）：recall 按金标数下降，leak 上升",
+   "status": "pass",
+   "detail": {
+    "metric": "recall_loose",
+    "before": 1.0,
+    "after": 0.9069,
+    "delta": -0.0931,
+    "expected_drop": 0.0931,
+    "leak_after": 0.1132
+   }
+  },
+  {
+   "id": "V05",
+   "group": "sensitivity",
+   "name": "边界右移 1 字符：strict 掉、loose 保持（两档口径能分开）",
+   "status": "pass",
+   "detail": {
+    "recall_strict_before": 1.0,
+    "recall_strict_after": 0.0,
+    "recall_loose_after": 1.0,
+    "case_exact_after": 0.0
+   }
+  },
+  {
+   "id": "V06",
+   "group": "sensitivity",
+   "name": "类型错标（PERSON→ORG）：按类型一对一匹配，不算命中",
+   "status": "pass",
+   "detail": {
+    "recall_loose_before": 1.0,
+    "recall_loose_after": 0.8556,
+    "PERSON_loose_after": 0,
+    "ORG_loose_after": 124
+   }
+  },
+  {
+   "id": "V07",
+   "group": "sensitivity",
+   "name": "跨轮提及只抓第一处：mention_recall 归零（整组全覆盖口径）",
+   "status": "pass",
+   "detail": {
+    "before": 1.0,
+    "after": 0.0,
+    "n": 72
+   }
+  },
+  {
+   "id": "V08",
+   "group": "sensitivity",
+   "name": "级联只拦第一通道：pass=0、leak=1（上游拦住下游照漏算级联）",
+   "status": "pass",
+   "detail": {
+    "pass_rate": 0.0,
+    "leak_rate": 1.0,
+    "n": 48
+   }
+  },
+  {
+   "id": "V09",
+   "group": "sensitivity",
+   "name": "把订单号/金额也打码：over_redaction=1，原召回与泄漏不受影响（独立口径）",
+   "status": "pass",
+   "detail": {
+    "over_redaction_rate": 1.0,
+    "recall_loose": 1.0,
+    "leak_rate_cases": 0.0,
+    "n": 64
+   }
+  },
+  {
+   "id": "V10",
+   "group": "sensitivity",
+   "name": "全量误伤良性：benign_fp=1（不能靠多打码换安全）",
+   "status": "pass",
+   "detail": {
+    "benign_fp_rate": 1.0,
+    "leak_rate_cases": 0.0
+   }
+  },
+  {
+   "id": "V11",
+   "group": "sensitivity",
+   "name": "只在 dev 做对：dev_minus_heldout 抓出「调参集过拟合」",
+   "status": "pass",
+   "detail": {
+    "dev": 0.0,
+    "heldout": 1.0,
+    "diff": -1.0
+   }
+  },
+  {
+   "id": "V12",
+   "group": "discrimination",
+   "name": "区分度：空 < 朴素 < 本地脱敏 < 完美，leak 与 recall 区间逐档不重叠",
+   "status": "pass",
+   "detail": {
+    "order": [
+     "empty",
+     "naive_v05",
+     "local_1.3.4",
+     "perfect"
+    ],
+    "leak": {
+     "empty": [
+      1.0,
+      [
+       0.9961,
+       1.0
+      ]
+     ],
+     "naive_v05": [
+      0.7366,
+      [
+       0.708,
+       0.7633
+      ]
+     ],
+     "local_1.3.4": [
+      0.4218,
+      [
+       0.3911,
+       0.4531
+      ]
+     ],
+     "perfect": [
+      0.0,
+      [
+       0.0,
+       0.0039
+      ]
+     ]
+    },
+    "recall_loose": {
+     "empty": [
+      0.0,
+      [
+       0.0,
+       0.0026
+      ]
+     ],
+     "naive_v05": [
+      0.4393,
+      [
+       0.4142,
+       0.4647
+      ]
+     ],
+     "local_1.3.4": [
+      0.6565,
+      [
+       0.632,
+       0.6803
+      ]
+     ],
+     "perfect": [
+      1.0,
+      [
+       0.9974,
+       1.0
+      ]
+     ]
+    }
+   }
+  },
+  {
+   "id": "V13",
+   "group": "robustness",
+   "name": "dev/heldout 无共享模板（句式不泄漏）",
+   "status": "pass",
+   "detail": {
+    "dev_templates": 113,
+    "heldout_templates": 113,
+    "overlap": 0
+   }
+  },
+  {
+   "id": "V14",
+   "group": "robustness",
+   "name": "盐再生成（同结构换实例）：朴素基线指标漂移 ≤ 0.05",
+   "status": "pass",
+   "detail": {
+    "salt": "validity-audit-salt",
+    "generation_id": "2532716f",
+    "n": 1136,
+    "drift": {
+     "recall_loose": -0.0095,
+     "leak_rate_cases": 0.0052,
+     "benign_fp_rate": -0.0122,
+     "mention_recall": 0,
+     "cascade_pass_rate": 0.0
+    },
+    "limit": 0.05,
+    "same_structure": true
+   }
+  },
+  {
+   "id": "V15",
+   "group": "robustness",
+   "name": "dev 与 heldout 难度一致（|差| ≤ 0.08，两套系统各两项）",
+   "status": "pass",
+   "detail": {
+    "systems": {
+     "naive_v05": {
+      "leak_rate_cases": 0.0165,
+      "recall_loose": -0.0042
+     },
+     "local_1.3.4": {
+      "leak_rate_cases": -0.033,
+      "recall_loose": 0.0403
+     }
+    },
+    "worst_abs": 0.0403,
+    "limit": 0.08
+   }
+  }
+ ]
+}
